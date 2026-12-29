@@ -7,14 +7,15 @@
 <meta name="description" content="Settle everyday group decisions with private preferences and checkable fairness guarantees.">
 <link rel="icon" href="/mark.svg">
 <link rel="stylesheet" href="/app.css">
-<title>Deal · Fair decisions together</title>
+<link rel="stylesheet" href="/voice.css">
+<title>Deal? · Home</title>
 <script type="module" src="/app.js"></script>
 </head>
 <body>
 <header class="bar"><div class="wrap bar-in">
-<a href="/" class="logo" aria-label="Deal home"><img src="/mark.svg" width="38" height="38" alt="">Deal</a>
-<nav><a href="/">Home</a><a href="/events">My events</a><a href="/methods">Method library</a></nav>
-<div class="tools"><button id="help" class="plain">How it works</button><a class="btn small" href="/new" id="new">New event</a></div>
+<a href="/" class="logo" aria-label="Deal home"><img src="/mark.svg" width="38" height="38" alt=""><span>Deal<span class="symbol" hidden>?</span></span><svg class="punctuation" aria-hidden="true" viewBox="0 0 18 28"><path/><circle cx="8.6" cy="24" r="2.7"/></svg></a>
+<nav><a data-page="home" href="/">Home</a><a data-page="events" href="/events">My events</a><a data-page="methods" href="/methods">Methods</a></nav>
+<div class="tools"><button id="help" class="plain">How it works</button><a class="btn small" href="/" id="new">New discussion</a></div>
 </div></header>
 <main id="main" class="wrap"><div class="loading" role="status">Loading Deal…</div></main>
 <noscript>Enable JavaScript to create and join events.</noscript>

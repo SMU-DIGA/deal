@@ -12,6 +12,7 @@ SOURCE = ROOT / 'static'
 OUTPUT = ROOT / 'target/pages'
 TARGET = 'wasm32-unknown-unknown'
 ASSETS = ('app.js', 'app.css', 'pages.css', 'guided.js', 'guided-result.js',
+          'methods.js', 'header.js', 'voice.js', 'voice.css',
           'icons.js', 'route.js', 'local.js', 'picnic.webp', 'mark.svg')
 
 
@@ -29,7 +30,7 @@ def build():
     shell = shell.replace('Settle everyday group decisions with private preferences and checkable fairness guarantees.',
                           '一起商量时间、家务和分租。无需安装，计算和讨论记录都留在你的浏览器里。')
     shell = shell.replace('<title>', '<link rel="stylesheet" href="./pages.css">\n<title>')
-    for name in ('mark.svg', 'app.css', 'app.js'):
+    for name in ('mark.svg', 'app.css', 'voice.css', 'app.js'):
         shell = shell.replace(f'"/{name}"', f'"./{name}"')
     files['index.html'] = shell.encode('utf-8')
 

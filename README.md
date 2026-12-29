@@ -2,17 +2,21 @@
 
 [打开 Deal 中文版](https://smu-diga.github.io/deal/?lang=zh) · [Open in English](https://smu-diga.github.io/deal/?lang=en)
 
-打开网页就能用，无需安装或注册。选好人数，写下自己的想法，点「下一步」。2 到 6 人共用一台设备，轮流填写并确认，最后一人确认后就能看到结果。点「我的讨论」可继续上次的讨论。
+打开网页就能用，无需安装或注册。选好人数，点「语音输入」说出想法，再点「停止」。核对文字，点「下一步」。2 到 6 人共用一台设备，轮流填写并确认。大家确认后，若方案符合所填条件，左上角的 **Deal?** 会变成 **Deal!**。没有可行方案时保留问号。点「我的讨论」可继续上次的讨论。
+
+语音识别优先使用本机已有的语言包。若浏览器可能将语音发给语音服务商，网页会先询问，只有点「同意并开始」才会继续。Deal 不保存录音。不支持网页语音输入时，可用系统键盘上的麦克风听写。
 
 网页版在当前浏览器里计算和保存。共用这个浏览器的人都能查看回答。分享首页可以让别人独立使用，讨论记录不会随链接同步。首次联网加载并完成缓存后，支持离线缓存的浏览器可以断网使用。也可以在「怎样使用」里下载不含讨论记录的离线网页，用桌面浏览器打开。
 
 Deal helps small groups make decisions. Start with a short thought from each person, review a common list of options and confirm individual preferences. The Rust solver produces a proposal, checks it against the reports and shows its reasoning. A failed check or an infeasible request stays visible.
 
-This local prototype is inspired by [Goldman and Procaccia’s Spliddit](https://procaccia.info/wp-content/uploads/2020/03/spliddit.pdf). Guided discussions support Chinese and English. The manual setup, method library and detailed solver logs are in English.
+This project is inspired by [Goldman and Procaccia’s Spliddit](https://procaccia.info/wp-content/uploads/2020/03/spliddit.pdf). Navigation, guided discussions and the method library support Chinese and English. Some examples, manual flows and solver details remain in English.
 
 ## Browser edition
 
-The [GitHub Pages site](https://smu-diga.github.io/deal/) runs the Rust solver and local drafting rules in WebAssembly. Take turns on one device. Switch participants to review answers or switch to the organizer to delete a discussion. Your notes and scores stay in browser storage. There are no model calls or shared database. The site only requests its static files. Links to external sources open separately.
+The [GitHub Pages site](https://smu-diga.github.io/deal/) runs the Rust solver and local drafting rules in WebAssembly. Take turns on one device. Switch participants to review answers or switch to the organizer to delete a discussion. Your notes and scores stay in browser storage. There are no OpenAI calls or shared database. Links to external sources open separately.
+
+Tap **Voice input** to dictate, then stop and review the text before you submit. Deal uses [browser speech recognition](https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition) when available. It prefers an installed on-device language pack. If on-device recognition cannot be confirmed, you must opt in before the browser can use a speech service that may process audio online. Deal does not keep recordings. Keyboard dictation is an alternative on unsupported browsers.
 
 Anyone with access to the browser profile can read saved answers. Data is unencrypted and accessible to pages on the same origin. Avoid sensitive information. Clearing site data or closing a private session can erase the records. The optional standalone HTML file contains the app only. Its browser storage is separate from the hosted site and support for local file storage varies by browser.
 
@@ -30,6 +34,7 @@ Open `target/Deal.html` directly or serve `target/pages/` on localhost. The brow
 ```sh
 python3 tests/pages_smoke.py
 python3 tests/pages_smoke.py target/Deal.html
+python3 -B tests/ui_smoke.py
 ```
 
 ## Optional server edition
@@ -133,4 +138,4 @@ cargo test --locked
 - `src/mechanisms.rs`, `src/research.rs`, `src/lottery.rs` and `src/design.rs` implement the solvers and the separate rule experiment.
 - `src/language.rs` contains model requests, validation and local drafting. Tests run without an API key.
 - `src/examples.json` holds fictional reports. `src/examples.rs` runs the same decision engine on them.
-- `static/` contains the English interface, browser interactions and [illustration](docs/illustration.md). Rebuild the binary after editing these assets.
+- `static/` contains the interface, browser interactions and [illustration](docs/illustration.md). Rebuild the binary after editing these assets.

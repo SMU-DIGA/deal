@@ -40,7 +40,8 @@ def build():
     )
     if POLICY not in html or "data-pages" not in html or "./app.js" not in html:
         raise ValueError("Expected the generated Pages index.html")
-    for name, mime in (("mark.svg", "image/svg+xml"), ("app.css", "text/css"), ("pages.css", "text/css")):
+    for name, mime in (("mark.svg", "image/svg+xml"), ("app.css", "text/css"),
+                       ("voice.css", "text/css"), ("pages.css", "text/css")):
         if f"./{name}" in html:
             url = f"data:{mime};base64," + encode((SITE / name).read_bytes())
             html = html.replace(f"./{name}", url)

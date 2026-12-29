@@ -27,8 +27,15 @@ p,li{overflow-wrap:anywhere}
 .bar{background:var(--page);border-bottom:1px solid var(--edge)}
 .bar-in,.logo,nav,.tools,.btn,.plain,.textlink,.back,.flex,.section-head,.people,.line,.ready,.status,.tag,.tags,.tiny-art,.member,.extras,.numeric,.veto,.minimum,.controls,.match{display:flex;align-items:center}
 .bar-in{height:80px;gap:clamp(38px,6vw,80px)}
-.logo{font:700 34px/1 var(--serif);color:#123e2b;letter-spacing:-1.9px;gap:8px}
-.logo img{transform:rotate(-12deg)}
+.logo{font:700 34px/1 var(--serif);color:#123e2b;letter-spacing:-1.9px;flex:none}
+.logo img{transform:rotate(-12deg);margin-right:8px}
+.punctuation{width:.5em;height:.78em;margin-left:.07em;fill:#b26b19}
+.logo[data-state=agreed] .punctuation{fill:var(--green)}
+@media(prefers-reduced-motion:no-preference){
+ .logo[data-state=agreed] .punctuation{transition:fill 1.35s ease}
+ .logo[data-state=agreed] img{animation:turn .85s .5s ease-in-out both}
+ @keyframes turn{from{transform:rotate(-12deg)}to{transform:rotate(78deg)}}
+}
 nav{height:100%;gap:34px}
 nav a,.plain,.textlink,.btn,.back{font-size:14px;font-weight:540}
 nav a{height:100%;display:grid;align-items:center;position:relative;color:#53615a}
@@ -109,7 +116,7 @@ aside small{display:block}
 aside{display:grid;grid-template-columns:minmax(0,1fr);gap:20px}
 .extras{align-items:start;flex-direction:column;gap:12px;padding:6px}
 .status,.tag{display:inline-flex;font-size:13px;font-weight:560;line-height:1.5;padding:5px 11px;border-radius:20px;color:var(--green);background:#e5f3e9;max-width:100%;overflow-wrap:anywhere}
-.status{justify-self:start}
+.status{justify-self:start;width:fit-content}
 .status:not(.done),.amber{background:#fff4d9;color:#885412}
 .tags{flex-wrap:wrap;gap:8px}
 .library{display:grid;gap:18px;margin-bottom:30px}
@@ -283,7 +290,7 @@ dialog>p.smallprint{font-size:13px}
  .row .textlink{font-size:0;gap:0;grid-column:3;grid-row:1/3}
  .row strong{font-size:15px}
  .row>.muted,.row .status{display:inline-flex;grid-column:2;font-size:13px}
- .row .status{background:none;padding:0}
+ .row .status{padding:3px 9px}
  .row:has(.status) .muted,.row .avatars{display:none}
  .tiny-art{width:40px;height:40px;grid-row:span 2}
  .panel,dialog{padding:20px}
@@ -317,6 +324,9 @@ dialog>p.smallprint{font-size:13px}
  .template{padding:10px}
  .template strong{font-size:15px}
 }
+@media(max-width:350px){
+ .bar-in #new svg{display:none}
+}
 @media print{
  .bar,.back,aside,.draft,.under,button,.intro .tag{display:none}
  .columns{display:block}
@@ -333,8 +343,6 @@ dialog>p.smallprint{font-size:13px}
 .extension summary{padding-top:0}
 
 /* Guided discussions */
-.focus-home #new,.focus-home nav a:not([href^="/events"]),
-body:has(#guided) nav a:not([href^="/events"]){display:none}
 .focus-home .hero{margin-top:clamp(0px,6vh,80px)}
 .focus-home .hero-copy{padding-block:clamp(38px,6vw,78px)}
 .focus-home .picnic{object-fit:contain}
@@ -358,7 +366,7 @@ body:has(#guided) nav a:not([href^="/events"]){display:none}
 #guided .fields{gap:19px}
 #guided .topline{margin:0 4px 14px}
 #guided .back{margin:0}
-#guided #progress>span,.speaker{display:flex;gap:7px;align-items:center;color:var(--muted);font-size:14px;overflow-wrap:anywhere}
+.speaker{display:flex;gap:7px;align-items:center;color:var(--muted);font-size:14px;overflow-wrap:anywhere}
 #guided .personal p{white-space:pre-wrap;margin:5px 0}
 #guided .refine{padding:18px 5px}
 #guided .discussion .panel+.panel{margin-top:12px}
@@ -392,11 +400,9 @@ body:has(#guided) nav a:not([href^="/events"]){display:none}
 .rule-note p{font-size:14px}
 #clarify{align-self:center}
 @media(max-width:670px){
- :is(.focus-home,body:has(#guided)) .bar-in{flex-wrap:nowrap;gap:10px;padding:0;height:64px}
- :is(.focus-home,body:has(#guided)) nav{width:auto;order:0;margin:0;height:100%}
- :is(.focus-home,body:has(#guided)) nav a{font-size:13px}
- :is(.focus-home,body:has(#guided)) .tools{gap:8px}
- :is(.focus-home,body:has(#guided)) #new{display:none}
+ .bar-in .tools{gap:7px}
+ .bar-in #new{font-size:13px;padding:0 9px;gap:4px}
+ .bar-in nav a{font-size:14px}
  .focus-home .hero{margin:0}
  .focus-home .hero-copy{padding-block:27px 0}
  .focus-home .picnic{object-fit:cover}

@@ -20,6 +20,11 @@ jobs:
         with:
           persist-credentials: false
       - run: rustup target add wasm32-unknown-unknown
+      - name: Check browser modules
+        run: |
+          for file in static/*.js; do
+            node --input-type=module --check < "$file"
+          done
       - run: python3 scripts/build_pages.py
       - uses: actions/upload-pages-artifact@v4
         with:

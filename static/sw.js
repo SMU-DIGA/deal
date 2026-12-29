@@ -5,7 +5,7 @@ const root=new URL(self.registration.scope)
 const files=INSTALL_FILES.map(name=>new URL(name,root).href)
 self.addEventListener('install',event=>{
   event.waitUntil(caches.open(version).then(cache=>
-    cache.addAll(files.map(url=>new Request(url,{cache:'reload'})))))
+    cache.addAll(files.map(url=>new Request(url,{cache:'reload'})))).then(()=>self.skipWaiting()))
 })
 self.addEventListener('activate',event=>{
   event.waitUntil((async()=>{

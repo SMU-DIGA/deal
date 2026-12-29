@@ -40,11 +40,17 @@ def serve(site):
 def discussion(page, base):
     page.goto(base)
     page.wait_for_selector(".guided-start")
-    page.wait_for_function("document.querySelector('.picnic')?.naturalWidth > 0")
+    assert page.locator(".picnic").evaluate("image => image.decode().then(() => image.naturalWidth > 0)")
     assert page.evaluate("document.body.scrollWidth <= innerWidth")
     if not base.startswith("file:"):
         # Only the first load should need a connection, even for a new discussion.
-        page.wait_for_function("navigator.serviceWorker.controller?.state === 'activated'")
+        # Poll from Python. The production CSP prohibits eval in a page timer.
+        for _ in range(250):
+            if page.evaluate("navigator.serviceWorker.controller?.state === 'activated'"):
+                break
+            page.wait_for_timeout(100)
+        else:
+            raise AssertionError("The offline cache never became available")
         page.context.set_offline(True)
     page.reload()
     page.select_option(".composer select", "3")
@@ -112,10 +118,10 @@ def manual(page, base):
     for index, scores in enumerate(("2000,1000", "1000,2000")):
         if index:
             page.fill("#local-join [name=name]", "Sara")
-            page.click("#local-join button")
+            page.click("#local-join button.btn")
             expect(page.locator("#toast")).to_contain_text("already in use")
             page.fill("#local-join [name=name]", "Kai")
-            page.click("#local-join button")
+            page.click("#local-join button.btn")
         page.fill("#preferences textarea", scores)
         page.click("#fill")
         expect(page.locator(".numeric input").first).to_have_value(scores.split(",")[0])

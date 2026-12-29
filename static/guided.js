@@ -1,3 +1,5 @@
+import {agreed,renderHeader} from './header.js'
+import {wireVoice} from './voice.js'
 import {guidedResult} from './guided-result.js'
 import {href,pages} from './route.js'
 import {currentMember,selectMember} from './local.js'
@@ -24,6 +26,7 @@ export const sharedDevice={
 
 export function guidedUI({main,esc,i,api,eventApi,storeAccess,busy,toast,back,dialog,details,result,failed,hasAI}){
   const requested=new URLSearchParams(location.search).get('lang')
+  if(['zh','en'].includes(requested))localStorage.setItem('deal.lang',requested)
   let zh=(requested || localStorage.getItem('deal.lang') || (pages?'zh':navigator.language)).startsWith('zh')
   const t=(cn,en)=>zh?cn:en
   const responses=()=>[[90,t('喜欢','Prefer')],[50,t('可以','Works')],[10,t('勉强','If needed')],[-1,t('绝对不行','Never')]]
@@ -38,25 +41,16 @@ export function guidedUI({main,esc,i,api,eventApi,storeAccess,busy,toast,back,di
   const warning=()=>t('更新后会重新整理方案，所有人都需要再次确认。','Updating the draft starts a new review for everyone.')
   let poll
 
-  function navigation(isHome=false){
-    document.documentElement.lang=t('zh-Hans','en')
-    document.body.classList.toggle('focus-home',isHome)
-    const lang=t('zh','en')
-    const url=href('/?lang='+lang)
-    const nav=all('nav a')
-    nav.forEach((a,j)=>a.textContent=t(['首页','我的讨论','方法库'],['Home','My events','Methods'])[j])
-    nav[0].href=$('.logo').href=url
-    nav[1].href=href('/events?lang='+lang)
-    nav[1].classList.add('discussions')
-    const create=$('#new')
-    create.href=url
-    create.innerHTML=i('plus',18)+t('新讨论','New discussion')
-    $('#help').innerHTML=i('help',17)+t('怎样使用','How it works')
+  function navigation(view,e=null,edit=''){
+    renderHeader(view,t,i,e,edit)
     $('#help').onclick=()=>dialog(`<h2>${t('怎样一起商量','How it works')}</h2><ol class="steps">
       <li>${pages?t('选好总人数，轮流在同一台设备上写下各自的想法。','Choose the group size and pass this device around so everyone can share a thought.'):t('各说一句自己的难处。可以分开填，也可以两人共用一台设备。','Share one thought each, separately or together on one device.')}</li>
       <li>${t('我会把想法整理成选项。核对一下，有误就改，没把握的我会再问。','Review the draft options. Correct any mistakes and answer any open questions.')}</li>
       <li>${t('大家确认后，查看方案和依据。有遗漏就再补一句。','See the plan and its reasoning after everyone confirms. Add a detail to try again.')}</li>
-      </ol><p class="smallprint">${pages?localPrivacy()+t('换设备不会同步，清除网站数据会删除记录。',' Discussions do not sync across devices. Clearing site data removes them.'):privacy()+' '+t('内容会保存在本机数据库。使用同一浏览器的人可以看到该浏览器的记录。','Notes stay in the local database. Anyone using the same browser profile can access its saved discussions.')}</p>
+      </ol>
+      <p>${t('点麦克风说出想法，核对文字后再提交。设备不能本地识别时，浏览器可能需要在线处理语音，会先询问你。','Tap the microphone to dictate. Review the text before submitting. If local recognition is unavailable, you’ll be asked before the browser can use its online service.')}</p>
+      <p>${t('Deal? 表示还在商量。大家确认后，方案符合所有人填报的条件，问号就会变成感叹号。','Deal? means the discussion is open. When everyone has confirmed and the proposal passes the checks, it becomes Deal!')}</p>
+      <p class="smallprint">${pages?localPrivacy()+t('换设备不会同步，清除网站数据会删除记录。',' Discussions do not sync across devices. Clearing site data removes them.'):privacy()+' '+t('内容会保存在本机数据库。使用同一浏览器的人可以看到该浏览器的记录。','Notes stay in the local database. Anyone using the same browser profile can access its saved discussions.')}</p>
       ${pages&&!$('#offline-wasm')?`<a href="./Deal.html" download="Deal.html" class="textlink">${t('下载离线版（不含讨论记录）','Download offline copy without discussions')} ${i('right',16)}</a>`:''}`)
   }
 
@@ -72,7 +66,7 @@ export function guidedUI({main,esc,i,api,eventApi,storeAccess,busy,toast,back,di
 
   function home(el,manual){
     const prev=$('form',el)?new FormData($('form',el)):null
-    navigation(true)
+    navigation('home')
     el.lang=t('zh-Hans','en')
     el.innerHTML=`<h1>${t('一起想个办法。','Find common ground.')}</h1>
       <p>${pages?t('2 到 6 人共用一台设备，轮流说说各自的难处。','Take turns on one device. Share what’s hard for each of you.'):t('先说一句哪里不方便，想不清楚也没关系。','A few words about what’s hard are enough.')}</p>
@@ -90,6 +84,7 @@ export function guidedUI({main,esc,i,api,eventApi,storeAccess,busy,toast,back,di
     const form=$('form',el)
     if(prev)form.elements.people.value=prev.get('people')
     wireStarters(form)
+    wireVoice(form,zh)
     $('#lang').onclick=()=>{
       zh=!zh
       localStorage.setItem('deal.lang',t('zh','en'))
@@ -156,9 +151,10 @@ export function guidedUI({main,esc,i,api,eventApi,storeAccess,busy,toast,back,di
 
   function progress(e){
     const collecting=['collecting','clarify'].includes(e.guided.stage)
-    const done=m=>collecting?m?.contributed:m?.submitted
-    const count=e.members.filter(done).length
-    return `<span>${i('people',16)} ${count}/${e.people} ${collecting?t('已发言','shared'):t('已确认','confirmed')}</span>`
+    const count=e.members.filter(m=>collecting?m.contributed:m.submitted).length
+    const done=agreed(e)
+    const label=e.result&&!done?t('仍有分歧','Needs discussion'):collecting?t('已发言','shared'):t('已确认','confirmed')
+    return `<span class="tag ${done?'':'amber'}">${i(done?'circle':'people',16)} ${count}/${e.people} ${label}</span>`
   }
 
   function sidebar(e){
@@ -231,6 +227,7 @@ export function guidedUI({main,esc,i,api,eventApi,storeAccess,busy,toast,back,di
         <input maxlength="48" name="option" aria-label="${t('方案','Option')} ${j+1}" placeholder="${t('方案','Option')} ${j+1}" required value="${esc(item)}">
         ${items.length>2?`<button type="button" class="plain remove" aria-label="${t('移除方案','Remove option')} ${j+1}">${i('x')}</button>`:''}
       </div>`).join('')
+      wireVoice($('#ideas'),zh)
       all('#ideas .remove').forEach((btn,j)=>btn.onclick=()=>set(read().filter((_,n)=>n!==j)))
       $('#add').hidden=items.length===6
       const more=ideas(e).filter(name=>!items.includes(name))
@@ -392,7 +389,7 @@ export function guidedUI({main,esc,i,api,eventApi,storeAccess,busy,toast,back,di
     clearTimeout(poll)
     const g=e.guided
     zh=g.zh
-    navigation()
+    navigation('discussion',e,edit)
     const together=edit==='together'
     const shared=(pages||sharedDevice.partner(e.id))&&e.me
     const switching=shared&&!edit&&(!pages||e.joined>1)
@@ -468,7 +465,10 @@ export function guidedUI({main,esc,i,api,eventApi,storeAccess,busy,toast,back,di
       })
     })
     if($('#model'))wireOptions(e)
-    if($('#story'))wireStarters($('#story'))
+    if($('#story')){
+      wireStarters($('#story'))
+      wireVoice($('#story'),zh)
+    }
     if($('#confirm-plan'))wireReview(e,$('#confirm-plan'))
     const form=$('form',panel)
     let dirty=false,sending=false

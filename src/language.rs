@@ -266,6 +266,9 @@ fn local_event(description: &str, people: usize) -> Value {
             "alternate ",
             "veto",
             "minimum average",
+            "轮换",
+            "轮流",
+            "否决",
         ],
     ) {
         (
@@ -273,7 +276,11 @@ fn local_event(description: &str, people: usize) -> Value {
             "Find a rotation",
             "Check whether repeating these proposals makes sense. We can test a single choice or rotations against vetoes and minimum scores.",
         )
-    } else if text.starts_with("rent") || contains_any(&text, &[" rent", "bedroom", "room prices"])
+    } else if text.starts_with("rent")
+        || contains_any(
+            &text,
+            &[" rent", "bedroom", "room prices", "房租", "租金", "分房间"],
+        )
     {
         (
             "rent",
@@ -283,8 +290,21 @@ fn local_event(description: &str, people: usize) -> Value {
     } else if contains_any(
         &text,
         &[
-            "chore", "task", "duty", "duties", "dishes", "trash", "laundry", "vacuum", "cleaning",
-            "sweep", "mop ",
+            "chore",
+            "task",
+            "duty",
+            "duties",
+            "dishes",
+            "trash",
+            "laundry",
+            "vacuum",
+            "cleaning",
+            "sweep",
+            "mop ",
+            "家务",
+            "洗碗",
+            "打扫",
+            "倒垃圾",
         ],
     ) {
         (
@@ -305,6 +325,9 @@ fn local_event(description: &str, people: usize) -> Value {
             "split ",
             "divvy",
             "distribute",
+            "分物品",
+            "分家具",
+            "分东西",
         ],
     ) {
         (
@@ -326,6 +349,10 @@ fn local_event(description: &str, people: usize) -> Value {
             "restaurant",
             "dinner",
             "destination",
+            "选一个",
+            "选哪",
+            "去哪",
+            "吃什么",
         ],
     ) {
         (
@@ -345,7 +372,12 @@ fn local_event(description: &str, people: usize) -> Value {
     if kind == "rent" {
         total = rent_amount(&text).unwrap_or(0);
         if options.len() != people {
-            options = (1..=people).map(|n| format!("Room {n}")).collect();
+            let room = if text.chars().any(|c| ('一'..='龥').contains(&c)) {
+                "房间"
+            } else {
+                "Room"
+            };
+            options = (1..=people).map(|n| format!("{room} {n}")).collect();
         }
     }
     json!({"kind":kind, "title":title, "options":options, "total":total, "reason":reason})
@@ -363,15 +395,15 @@ fn rent_amount(text: &str) -> Option<i64> {
 /// Parse short lists after an explicit label or a familiar verb. Keep user
 /// spelling and avoid fabricating options when the boundaries are unclear.
 fn option_list(description: &str) -> Vec<String> {
-    for sentence in description.rsplit(['.', '!', '?', ';', '\n']) {
+    for sentence in description.rsplit(['.', '!', '?', ';', '\n', '。', '！', '？', '；']) {
         let lower = sentence.to_ascii_lowercase();
         let mut start = 0;
         for marker in [
-            ":", "between ", "with ", "for ", "include ", "choose ", "divide ", "split ",
+            ":", "：", "between ", "with ", "for ", "include ", "choose ", "divide ", "split ",
             "assign ", "have ", "are ",
         ] {
             if let Some((head, _)) = lower.split_once(marker)
-                && (head.is_empty() || marker == ":" || head.ends_with(' '))
+                && (head.is_empty() || matches!(marker, ":" | "：") || head.ends_with(' '))
             {
                 start = head.len() + marker.len();
                 break;
@@ -382,6 +414,7 @@ fn option_list(description: &str) -> Vec<String> {
             continue;
         }
         let standardized = list
+            .replace('、', ",")
             .replace(" and ", ",")
             .replace(" or ", ",")
             .replace(" vs ", ",");
@@ -496,6 +529,8 @@ fn named_number(before: &str, after: &str) -> Option<i64> {
 fn local_report(kind: &str, options: &[String], total: i64, note: &str) -> Value {
     let mut text = note
         .to_ascii_lowercase()
+        .replace(['，', '、', '；'], ",")
+        .trim_end_matches(['。', '.'])
         .replace('’', "'")
         .replace(" but ", ",");
     let lower: Vec<_> = options.iter().map(|s| s.to_ascii_lowercase()).collect();
@@ -646,6 +681,19 @@ mod tests {
 
     fn labels(names: &[&str]) -> Vec<String> {
         names.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn mandarin_dictation_accepts_chinese_punctuation() {
+        let rent = local_event("两个人分房租，每月3600元。房间：主卧、次卧。", 2);
+        assert_eq!(rent["kind"], "rent");
+        assert_eq!(rent["total"], 3600);
+        assert_eq!(rent["options"], json!(["主卧", "次卧"]));
+        let rooms = labels(&["主卧", "次卧"]);
+        assert_eq!(
+            local_report("rent", &rooms, 3600, "2000，1600。")["values"],
+            json!([2000, 1600])
+        );
     }
 
     #[test]
