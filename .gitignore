@@ -1,0 +1,6 @@
+/target
+/var
+/test-results
+.env
+*.sqlite*
+.DS_Store
