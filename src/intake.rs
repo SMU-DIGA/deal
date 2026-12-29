@@ -219,6 +219,12 @@ fn labels(text: &str, group: &[Label], zh: bool) -> Vec<String> {
         .collect()
 }
 
+fn in_group(option: &str, group: &[Label]) -> bool {
+    group
+        .iter()
+        .any(|(cn, en)| option == *cn || option.eq_ignore_ascii_case(en))
+}
+
 fn named(text: &str, option: &str) -> bool {
     mentions(text, option)
         || PLACES.iter().chain(FOODS).any(|(cn, en)| {
@@ -281,7 +287,7 @@ fn frequency(text: &str) -> Option<bool> {
     }
 }
 
-fn local_model(notes: &[String], zh: bool) -> Model {
+pub(crate) fn local_model(notes: &[String], zh: bool) -> Model {
     let text = normalize(&notes.join("\n"));
     let one_time = frequency(&text).unwrap_or(true);
     let mut options = explicit_list(notes);
@@ -572,6 +578,32 @@ pub fn next_option(options: &[String], zh: bool, notes: &[String]) -> Option<Str
         })
 }
 
+// A quick draft has no subsequent review of individual constraints. Suggest
+// changing how to meet, never an arbitrary adjacent day or a different food.
+#[cfg(any(target_arch = "wasm32", test))]
+pub(crate) fn compromise(options: &[String], zh: bool, notes: &[String]) -> Option<String> {
+    let first = options.first()?;
+    let text = normalize(&notes.join("\n"));
+    if options.iter().all(|o| in_group(&normalize(o), FOODS))
+        && !any(
+            &text,
+            "不能点餐|不能分开|不想分开|不能各自|不要各自|一起做饭|can't order|cannot order|cook together",
+        )
+    {
+        return Some(alternative(first, zh, false));
+    }
+    if options.iter().all(|o| time::exact(&normalize(o)).is_some())
+        && any(&text, "开会|会议|meeting|meetings")
+        && !any(
+            &text,
+            "当面|线下|必须同时|不能异步|不能用文档|in person|face to face|must be live",
+        )
+    {
+        return Some(alternative(first, zh, true));
+    }
+    None
+}
+
 fn alternative(first: &str, zh: bool, meeting: bool) -> String {
     let first = normalize(first);
     if let Some(slot) = time::exact(&first) {
@@ -674,13 +706,25 @@ fn exclusive(clause: &str, accepted: bool) -> bool {
                         && (if accepted {
                             !time::find(after).is_empty()
                         } else {
-                            time::exact(after.trim()).is_some()
+                            time::exact(after.trim().trim_end_matches("开会").trim_end()).is_some()
                         })
                 })
         })
 }
 
-fn local_hints(note: &str, options: &[String], zh: bool) -> Hints {
+// Speech recognition may omit the comma in “周三不行只能周五”.
+fn spoken_clauses(clause: &str) -> impl Iterator<Item = &str> {
+    let split = ["只能", "只接受", "只有"]
+        .iter()
+        .filter_map(|cue| clause.find(cue))
+        .filter(|&i| attitude(&clause[..i]) == Some(-1))
+        .min()
+        .unwrap_or(clause.len());
+    let (a, b) = clause.split_at(split);
+    [a, b].into_iter().filter(|s| !s.is_empty())
+}
+
+pub(crate) fn local_hints(note: &str, options: &[String], zh: bool) -> Hints {
     let names: Vec<_> = options.iter().map(|s| normalize(s)).collect();
     let calendar: Vec<_> = names.iter().map(|s| time::exact(s)).collect();
     let mut signals = vec![vec![]; names.len()];
@@ -698,7 +742,7 @@ fn local_hints(note: &str, options: &[String], zh: bool) -> Hints {
         let sentence = sentence.trim_end_matches(['。', '.', '\n', '；', ';', '!', '！']);
         let mut previous: Option<usize> = None;
         let mut quoting = false;
-        for clause in sentence.split([',', '，']) {
+        for clause in sentence.split([',', '，']).flat_map(spoken_clauses) {
             let clause = clause.trim();
             let prior = previous.take();
             if attributed(clause) {
@@ -734,6 +778,36 @@ fn local_hints(note: &str, options: &[String], zh: bool) -> Hints {
                 })
                 .map(|(j, _)| j)
                 .collect();
+            // "I can only eat sushi" excludes other foods, not locations
+            // or a proposal to order separately. Keep the category bounded.
+            if let [id] = ids.as_slice()
+                && slots.is_empty()
+                && let Some(group) = [FOODS, PLACES]
+                    .into_iter()
+                    .find(|group| in_group(&names[*id], group))
+            {
+                if let Some(before) = clause.strip_suffix(&names[*id])
+                    && ["不吃", "不去", "don't eat", "do not eat"]
+                        .iter()
+                        .any(|cue| before.trim_end().ends_with(cue))
+                {
+                    signals[*id].push(-1);
+                    continue;
+                }
+                if !any(clause, "不|没|not|don't")
+                    && any(
+                        clause,
+                        "只能吃|只吃|只能去|只接受|can only eat|can only go to|only accept",
+                    )
+                {
+                    for (i, name) in names.iter().enumerate() {
+                        if in_group(name, group) {
+                            signals[i].push(if i == *id { 50 } else { -1 });
+                        }
+                    }
+                    continue;
+                }
+            }
             if !slots.is_empty()
                 && matches!(value, None | Some(50))
                 && exclusive(clause, value.is_some())

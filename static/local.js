@@ -39,6 +39,32 @@ function failure(status,message){
   return Object.assign(new Error(message),{status})
 }
 
+function save(key,record){
+  try{
+    localStorage.setItem(key,JSON.stringify(record))
+  }catch(err){
+    if(err.name==='QuotaExceededError')throw failure(507,'浏览器空间已满，请先删除不再需要的讨论。 Browser storage is full.')
+    throw err
+  }
+}
+
+// A shared decision has no individual seats, reports or verification result.
+export function saveQuick(quick,previous){
+  const id=previous?.id||crypto.randomUUID()
+  const key=prefix+id
+  function update(){
+    if(previous&&JSON.parse(localStorage.getItem(key))?.revision!==previous.revision)
+      throw failure(409,'讨论已更改或删除，请刷新。 This discussion changed. Please reload.')
+    const label=quick.decision||quick.suggestions[0]||quick.notes[0]
+    const chars=Array.from(label)
+    const record={id,quick,kind:'choice',people:quick.notes.length,created:previous?.created??Date.now(),
+      title:chars.slice(0,60).join('')+(chars.length>60?'…':''),revision:(previous?.revision||0)+1}
+    save(key,record)
+    return record
+  }
+  return previous&&navigator.locks?navigator.locks.request(key,update):update()
+}
+
 export async function localApi(url,body,method,eventId){
   if(url==='config')return {ai:false}
   const wasm=await (engine??=loadEngine().catch(err=>{engine=null; throw err}))
@@ -56,6 +82,7 @@ export async function localApi(url,body,method,eventId){
       sessionStorage.removeItem(seatKey(id))
       return {ok:true}
     }
+    if(record?.quick&&method==='GET')return {...record,id,kind:'choice'}
     const response=compute(wasm,{
       url,body:body??null,method,id,created:Date.now(),event:record?.event??null,
       token:tokens[seat]??null,newToken:crypto.randomUUID().replaceAll('-','')
@@ -64,12 +91,7 @@ export async function localApi(url,body,method,eventId){
     if(response.event){
       const joined=create||url.endsWith('/join')
       if(joined)tokens.push(response.data.token)
-      try{
-        localStorage.setItem(key,JSON.stringify({event:response.event,tokens}))
-      }catch(err){
-        if(err.name==='QuotaExceededError')throw failure(507,'浏览器空间已满，请先删除不再需要的讨论。 Browser storage is full.')
-        throw err
-      }
+      save(key,{event:response.event,tokens})
       if(joined)selectMember(id,tokens.length-1)
     }
     return response.data

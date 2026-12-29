@@ -3,6 +3,7 @@ import {methodsFor,libraryMarkup} from './methods.js'
 import {wireVoice} from './voice.js'
 import {icon as i,drawing} from './icons.js'
 import {guidedUI,sharedDevice} from './guided.js'
+import {quickUI} from './quick.js'
 import {currentPath,href,pages,picnic} from './route.js'
 import {currentMember,localApi,localIds,selectMember} from './local.js'
 
@@ -81,6 +82,7 @@ async function suggest(description,people){
   return draft
 }
 function home(manual=false){
+  if(pages&&!manual&&params.get('setup')!=='guided')return quick.home()
   if(manual){
     guided.navigation('manual')
     methods=methodsFor(t(true,false))
@@ -94,14 +96,15 @@ function home(manual=false){
       <div class="flex between"><label class="people">${i('people',19)}${peopleSelect(3)}${i('chevron',15)}</label>
       <button class="btn">${t('下一步','Get started')} ${i('right')}</button></div>
     </form>${ai?t('<small>点下一步会将描述发给 OpenAI 生成草稿。</small>','<small>Get started sends your description to OpenAI for a draft.</small>'):''}
-    <button class="plain textlink switch-flow" id="talk">${t('返回引导模式','Start with one thought instead')}</button>` : ''}</div>
+    ${pages?`<div class="flex between switch-flow"><a class="textlink" href="${href('/')}">${t('回到首页','Home')}</a><a class="textlink" href="${href('/?setup=guided')}">${t('逐人确认','Review individually')}</a></div>`:
+      `<button class="plain textlink switch-flow" id="talk">${t('返回引导模式','Start with one thought instead')}</button>`}` : ''}</div>
   </section>
   ${manual?`<section><div class="section-head"><h2>${t('从模板开始','Start with a template')}</h2>${link('/methods',t('查看方法库','View methods'))}</div>
   <div class="cards">${kinds.map(k=>`<a class="template" href="${href('/new?kind='+k)}">${drawing(k)}${i('diagonal',19)}<strong>${methods[k].name}</strong><span>${methods[k].short}</span></a>`).join('')}</div></section>
   <div id="recent"></div>${examples()}` : ''}`
   if(!manual)return guided.home($('.hero-copy'),()=>home(true))
   const previous=loadList($('#recent'),true).catch(()=>[])
-  $('#talk').onclick=()=>home()
+  if(!pages)$('#talk').onclick=()=>home()
   const form=$('.composer')
   wireVoice(form,t(true,false))
   form.onsubmit=e=>{
@@ -241,9 +244,10 @@ async function loadList(container, recent=false){
     const g=e.guided
     const names=g?e.options.join(t('、',' · ')):''
     const title=names?Array.from(names).slice(0,60).join('')+(Array.from(names).length>60?'…':''):e.title
-    const subtitle=g?new Date(e.created).toLocaleString(t('zh-CN','en-GB'),{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}):methods[e.kind].name
+    const subtitle=g||e.quick?new Date(e.created).toLocaleString(t('zh-CN','en-GB'),{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}):methods[e.kind].name
     const done=agreed(e)
-    const status=e.result?(done?t('已有结果','Results ready'):t('仍有分歧','Needs discussion')):g?.stage==='collecting'?t('等大家发言','Collecting thoughts'):g?.stage==='clarify'?t('需要补充','One more detail'):g?t('待确认','Review answers'):`${e.submitted}/${e.people} ${t('已提交','submitted')}`
+    const status=e.quick?(done?t('已达成一致','Agreed'):t('还在商量','Discussing')):
+      e.result?(done?t('已有结果','Results ready'):t('仍有分歧','Needs discussion')):g?.stage==='collecting'?t('等大家发言','Collecting thoughts'):g?.stage==='clarify'?t('需要补充','One more detail'):g?t('待确认','Review answers'):`${e.submitted}/${e.people} ${t('已提交','submitted')}`
     return `<a href="${href('/events/'+e.id)}" class="row"><span class="tiny-art ${e.kind}">${drawing(e.kind,36)}</span><strong>${esc(title)}</strong><span class="muted">${esc(subtitle)}</span><span class="status ${done?'done':''}">${status}</span><span class="textlink">${t('打开','Open')} ${i('right',16)}</span></a>`
   }).join('')}</div>`
   return all
@@ -377,6 +381,7 @@ function result(e){
 let polling
 function viewEvent(e,edit=false){
   clearTimeout(polling)
+  if(e.quick)return quick.event(e)
   if(e.guided)return guided.event(e)
   guided.navigation('discussion',e,edit)
   if(!e.me)return invitation(e)
@@ -513,13 +518,14 @@ function failed(err){
   guided?.navigation('error')
   main.innerHTML=`${back()}<div class="panel empty"><h2>${err.status===404?t('找不到这场讨论','We couldn’t find that event'):t('无法打开','Something went wrong')}</h2><p>${esc(err.message)}</p><a class="btn" href="${href('/')}">${t('返回首页','Back to home')}</a></div>`
 }
-let guided
+let guided,quick
 async function init(){
   if(pages){
     try{localStorage.getItem('deal.lang');sessionStorage.getItem('deal.lang')}
     catch{throw new Error('请允许本网站使用浏览器存储，然后刷新页面。 Enable browser storage and refresh to continue.')}
   }
   guided=guidedUI({main,esc,i,api,eventApi,storeAccess,busy,toast,back,dialog,details,result,failed,hasAI:()=>ai})
+  if(pages)quick=quickUI({main,esc,i,api,eventApi,busy,toast,dialog,guided})
   methods=methodsFor(t(true,false))
   ai=(await api('config')).ai
   if(path==='/')return home(params.get('setup')==='manual')

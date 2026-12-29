@@ -8,6 +8,8 @@ mod intake;
 mod language;
 mod lottery;
 mod mechanisms;
+#[cfg(any(target_arch = "wasm32", test))]
+mod quick;
 mod research;
 
 #[cfg(not(target_arch = "wasm32"))]

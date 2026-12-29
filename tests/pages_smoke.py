@@ -37,10 +37,10 @@ def serve(site):
                 worker.join()
 
 
-def discussion(page, base):
-    page.goto(base)
-    page.wait_for_selector(".guided-start")
-    assert page.locator(".picnic").evaluate("image => image.decode().then(() => image.naturalWidth > 0)")
+def offline_home(page, base, guided=False):
+    page.goto(base + ("?setup=guided" if guided else ""))
+    form = ".guided-start" if guided else "form#quick"
+    page.wait_for_selector(form)
     assert page.evaluate("document.body.scrollWidth <= innerWidth")
     if not base.startswith("file:"):
         # Only the first load should need a connection, even for a new discussion.
@@ -53,6 +53,72 @@ def discussion(page, base):
             raise AssertionError("The offline cache never became available")
         page.context.set_offline(True)
     page.reload()
+    page.wait_for_selector(form)
+
+
+def quick_discussion(page, base):
+    offline_home(page, base)
+    notes = page.locator("#quick textarea[name=note]")
+    expect(notes).to_have_count(2)
+    first, second = "我只能周五。", "周三开会最好，周五也可以。"
+    notes.first.fill(first)
+    notes.last.fill(second)
+    page.click("#suggest-now")
+    expect(page.locator("#proposal h1")).to_contain_text("周五")
+    expect(page.locator(".logo")).to_have_attribute("data-state", "open")
+
+    # A proposal is editable. Adding someone should keep both original notes.
+    page.click("#edit-notes")
+    page.click("#add-person")
+    expect(notes).to_have_count(3)
+    expect(notes.nth(0)).to_have_value(first)
+    expect(notes.nth(1)).to_have_value(second)
+    expect(page.locator("#quick .voice-toggle")).to_have_count(3)
+    notes.first.fill("我只能周三。")
+    notes.last.fill("我也只能周三。")
+    page.click("#suggest-now")
+    expect(page.locator("#proposal h1")).to_contain_text("周三")
+    expect(page.locator(".logo")).to_have_attribute("data-state", "open")
+    page.click("#agree")
+    result = page.locator("#settled h1")
+    expect(result).to_contain_text("周三")
+    expect(page.locator(".logo")).to_have_attribute("data-state", "agreed")
+    url = page.url
+    assert url.startswith(base + "?page=events/")
+    page.reload()
+    expect(result).to_contain_text("周三")
+    expect(page.locator(".logo")).to_have_attribute("data-state", "agreed")
+    page.get_by_role("link", name="我的讨论").click()
+    expect(page.locator("#list .row")).to_have_count(1)
+    page.click("#list .row")
+    expect(result).to_contain_text("周三")
+    expect(page).to_have_url(url)
+
+    # Revisit the same discussion and resolve a conflict on the spot.
+    page.click("#edit-notes")
+    page.click("[data-remove='2']")
+    notes.first.fill("我不喜欢吃火锅")
+    notes.last.fill("我想吃火锅")
+    page.click("#suggest-now")
+    expect(page.locator("#proposal [name=plan]")).to_be_visible()
+    expect(page.locator(".logo")).to_have_attribute("data-state", "open")
+    page.reload()
+    page.click("#agree")
+    expect(page.locator("#settled")).to_have_count(0)
+    plan = "去 <街角小馆> 点两份不同的菜"
+    page.fill("#proposal [name=plan]", plan)
+    page.click("#agree")
+    expect(result).to_have_text(plan)
+    expect(page).to_have_url(url)
+    page.click("#settled summary")
+    page.click("#delete-quick")
+    page.click("#delete-final")
+    expect(page.locator("#list .empty")).to_be_visible()
+
+
+def discussion(page, base):
+    offline_home(page, base, guided=True)
+    assert page.locator(".picnic").evaluate("image => image.decode().then(() => image.naturalWidth > 0)")
     page.select_option(".composer select", "3")
     page.fill(".composer textarea", "周三我要接孩子，绝对不能开会，只能周五。")
     page.click(".composer button.btn")
@@ -90,7 +156,7 @@ def discussion(page, base):
 
 
 def examples(page, base):
-    page.goto(base + "?lang=en")
+    page.goto(base + "?setup=guided&lang=en")
     page.click("#manual")
     page.get_by_role("link", name="View methods").click()
     for kind in ("rent", "goods", "chores", "choice", "research"):
@@ -107,7 +173,7 @@ def examples(page, base):
 
 
 def manual(page, base):
-    page.goto(base + "?lang=en")
+    page.goto(base + "?setup=guided&lang=en")
     page.fill(".composer textarea", "We split $3,000 in rent. Rooms: Loft and Garden.")
     page.click("#manual")
     page.select_option(".composer select", "2")
@@ -162,6 +228,9 @@ def check(base):
 
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch()
+        quick = viewer(390)
+        quick_discussion(quick, base)
+        quick.close()
         phone = viewer(390)
         url = discussion(phone, base)
         desktop = viewer(1280)
@@ -172,7 +241,7 @@ def check(base):
         phone.click("aside summary")
         phone.click("#delete")
         phone.click("#erase")
-        phone.wait_for_selector(".guided-start")
+        phone.wait_for_selector("#quick")
         phone.get_by_role("link", name="我的讨论").click()
         phone.wait_for_selector("#list .empty")
         phone.reload()
@@ -184,12 +253,16 @@ def check(base):
     print("Standalone browser checks passed" if standalone else "Pages browser checks passed")
 
 
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
+def run(test):
+    parser = argparse.ArgumentParser(description="Run browser checks against a Pages build or standalone file.")
     parser.add_argument("site", type=Path, nargs="?", default=Path("target/pages"))
     site = parser.parse_args().site
     if site.is_file():
-        check(site.resolve().as_uri())
+        test(site.resolve().as_uri())
     else:
         with serve(site) as base:
-            check(base)
+            test(base)
+
+
+if __name__ == "__main__":
+    run(check)

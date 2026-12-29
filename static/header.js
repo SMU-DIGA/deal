@@ -5,7 +5,7 @@ export function verified(result){
   if(result?.extended)return result.extended.feasible===true
   return !!result?.checks?.length&&result.feasible!==false&&result.checks.every(c=>c.passed===true)
 }
-export const agreed=e=>!!e?.id&&e.submitted===e.people&&verified(e.result)
+export const agreed=e=>!!e?.id&&(e.quick?!!e.quick.decision:e.submitted===e.people&&verified(e.result))
 
 // Matching cubic segments let the hook uncurl above a stationary dot.
 const question='M2 7 C2 3.4 5 1 9.5 1 C14 1 16.7 3.5 16.7 7 C16.7 10.4 14.7 12.2 12 14 C10.1 15.3 9.6 16.4 9.6 19 L7.5 19 C7.4 15.8 8 14 9.7 12 C11.3 10 12 8.9 12 6.5 C12 4.1 10.8 2.7 8.9 2.7 C7.3 2.7 6 3.3 5.9 4.5 C9 8.3 2 11.2 2 7 Z'
@@ -50,7 +50,8 @@ export function renderHeader(view,t,icon,event,editing){
     home:t('首页','Home'),events:t('我的讨论','My events'),methods:t('方法库','Methods'),
     manual:t('其他方式与示例','Methods and examples'),example:t('示例','Example'),
     create:t('新讨论','New discussion'),error:t('无法打开','Page unavailable'),
-    discussion:editing?t('修改讨论','Edit discussion'):done?t('方案已达标','Proposal verified'):
+    discussion:editing?t('修改讨论','Edit discussion'):done&&event.quick?t('已达成一致','Agreed'):
+      done?t('方案已达标','Proposal verified'):
       event?.result?t('仍有分歧','Needs discussion'):t('讨论中','Discussion in progress')
   }
   const active=({discussion:'events',example:'methods',manual:'home',create:'home'})[view]||view
@@ -73,7 +74,8 @@ export function renderHeader(view,t,icon,event,editing){
   document.title=brand+' · '+labels[view]
   logo.href=root
   logo.setAttribute('aria-label',brand+' · '+t('返回首页','Back to home'))
-  logo.title=done?t('已找到符合大家条件的方案','The proposal meets the group’s requirements'):
+  logo.title=done&&event.quick?t('大家都同意了','The group agreed'):
+    done?t('已找到符合大家条件的方案','The proposal meets the group’s requirements'):
     t('还在商量','Still discussing')
   punctuation(done)
 }

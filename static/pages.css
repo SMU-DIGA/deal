@@ -1,3 +1,45 @@
 .hero .local-note{max-width:520px;margin-top:12px;color:#476254;text-wrap:pretty}
 #guided #switch{padding:8px 6px;margin:-8px 0}
 dialog [data-member][aria-current=true]{background:var(--mint);color:var(--forest);font-weight:600}
+
+/* Shared conversation on one screen */
+.shared .hero-copy{padding-block:clamp(32px,4vw,52px)}
+.shared .picnic{object-fit:contain}
+#quick .thought{border-bottom:1px solid var(--edge);margin-bottom:12px}
+#quick .thought:focus-within{border-color:#70a485}
+#quick .thought label{color:var(--green);font-size:13px}
+#quick .thought .plain{padding:9px;margin:-9px}
+#quick .voice-primary{grid-template-columns:minmax(0,1fr) auto;align-items:center}
+.shared .composer textarea{font-size:16px;margin:0;height:50px}
+@supports(field-sizing:content){
+  .shared .composer textarea{field-sizing:content;height:auto;min-height:52px;max-height:160px}
+}
+#quick textarea{padding-top:4px}
+#quick .voice-toggle{margin-top:1px}
+#add-person,.shared .switch-flow .textlink{min-height:38px}
+#suggest-now{margin-left:auto}
+.shared-result{max-width:520px;padding-block:20px}
+.shared-result h1{margin:12px 0 28px;font-size:clamp(32px,4.2vw,54px);line-height:1.25;white-space:pre-wrap}
+.shared-result .question{font-size:clamp(26px,3.2vw,40px)}
+.shared-result .composer{margin-bottom:20px}
+.shared-result .caption{color:var(--green);font-weight:600}
+.shared-result .flex{flex-wrap:wrap;gap:12px 18px}
+.shared-result .alternatives{margin-top:14px}
+.shared-result .textlink{min-height:40px}
+.shared-result details{border-color:#c2dccb;margin-top:22px}
+.shared-result summary{color:var(--forest);padding:12px 0}
+.shared-result p{margin:4px 0 14px;white-space:pre-wrap}
+#delete-quick{color:var(--error);padding:8px 0}
+#delete-final{margin-top:20px}
+@media(max-width:670px){
+  .shared .hero-copy{padding-block:24px 0}
+  .shared .picnic{object-fit:cover}
+  .shared-result{padding-block:4px}
+  .shared-result .btn{padding-inline:12px}
+  #quick .btn,#quick .textlink{min-height:44px}
+}
+@media(max-width:370px){
+  #quick .between{flex-wrap:wrap}
+  #quick .voice-toggle{padding-inline:6px}
+  #quick .btn{padding-inline:8px}
+}

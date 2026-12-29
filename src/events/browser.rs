@@ -40,6 +40,10 @@ async fn dispatch(req: Request) -> Api<Value> {
     };
     let missing = Error(StatusCode::NOT_FOUND, "Event not found in this browser.");
     let route = match (method, path.as_slice()) {
+        ("POST", ["quick"]) => {
+            let draft = crate::quick::suggest(parse(req.body)?)?;
+            return Ok(json!({"data":draft}));
+        }
         ("POST", ["suggest"]) => {
             let draft = crate::suggest(parse(req.body)?).await?;
             return Ok(json!({"data":draft}));

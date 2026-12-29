@@ -14,6 +14,7 @@ export function wireVoice(container,zh){
 function attach(field,t,zh){
   const wrap=document.createElement('div')
   const primary=field.closest('.composer,#story')
+  const shortNote=field.closest('#quick')
   wrap.className=primary?'voice-field voice-primary':'voice-field'
   const label=field.closest('label')
   const name=field.getAttribute('aria-label')||label?.firstChild.textContent.trim()||''
@@ -39,7 +40,7 @@ function attach(field,t,zh){
     const listening=state==='listening'
     const action=listening?t('停止','Stop'):t('语音输入','Voice input')
     toggle.innerHTML=(listening?stop:mic)+(primary?action:'')
-    toggle.title=primary?action:action+' · '+name
+    toggle.title=(primary&&!shortNote)||!name?action:action+' · '+name
     toggle.setAttribute('aria-label',toggle.title)
     toggle.setAttribute('aria-pressed',String(listening))
     toggle.disabled=!!state&&!listening
@@ -93,6 +94,7 @@ function attach(field,t,zh){
     function complete(){
       if(!current())return
       if(!received)return fallback(amount?t('请逐位说出金额，如三六零零。','Say the amount digit by digit. '):noSpeech)
+      if(shortNote&&!clipped)return finish()
       finish(clipped?t('已达字数上限，请核对内容。','Character limit reached. Review the text.'):
         t('已转为文字，请核对后再继续。','Review the text before continuing.'))
     }
@@ -164,7 +166,7 @@ function attach(field,t,zh){
       engine=new Recognition()
       engine.lang=lang
       engine.interimResults=true
-      engine.continuous=field.tagName==='TEXTAREA'
+      engine.continuous=field.tagName==='TEXTAREA'&&!shortNote
     }catch{return fallback(unavailable)}
     if('processLocally' in engine&&Recognition.available){
       display(t('正在检查本机语音支持…','Checking on-device speech support…'),'checking')

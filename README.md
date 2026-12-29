@@ -2,19 +2,25 @@
 
 [打开 Deal 中文版](https://smu-diga.github.io/deal/?lang=zh) · [Open in English](https://smu-diga.github.io/deal/?lang=en)
 
-打开网页就能用，无需安装或注册。选好人数，点「语音输入」说出想法，再点「停止」。核对文字，点「下一步」。2 到 6 人共用一台设备，轮流填写并确认。大家确认后，若方案符合所填条件，左上角的 **Deal?** 会变成 **Deal!**。没有可行方案时保留问号。点「我的讨论」可继续上次的讨论。
+打开网页就能用，无需安装或注册。首页每人一栏，点「语音输入」各说一句，也可以由一个人帮大家记。超过两人就点「加一人」，最多六人。
+
+点「看看建议」。比如，一人说「只能周五」，另一人说「周三最好，周五也可以」，网页会建议周五。大家口头同意后，点一次「都同意」，左上角的 **Deal?** 就会变成 **Deal!**。这一步记录共同决定，没有单独投票。建议不合适时，可以修改原话或说出自己的方案。
+
+点「我的讨论」可继续上次的讨论。需要分别核对选项和底线时，可以从「其他方式与示例」进入[逐人确认](https://smu-diga.github.io/deal/?setup=guided&lang=zh)。
 
 语音识别优先使用本机已有的语言包。若浏览器可能将语音发给语音服务商，网页会先询问，只有点「同意并开始」才会继续。Deal 不保存录音。不支持网页语音输入时，可用系统键盘上的麦克风听写。
 
 网页版在当前浏览器里计算和保存。共用这个浏览器的人都能查看回答。分享首页可以让别人独立使用，讨论记录不会随链接同步。首次联网加载并完成缓存后，支持离线缓存的浏览器可以断网使用。也可以在「怎样使用」里下载不含讨论记录的离线网页，用桌面浏览器打开。
 
-Deal helps small groups make decisions. Start with a short thought from each person, review a common list of options and confirm individual preferences. The Rust solver produces a proposal, checks it against the reports and shows its reasoning. A failed check or an infeasible request stays visible.
+Deal helps small groups make decisions. On the homepage, enter one thought per person and tap **See suggestion**. One person can record the whole group’s ideas. When everyone agrees, tap **We all agree** once. This records a shared decision without collecting individual votes.
 
 This project is inspired by [Goldman and Procaccia’s Spliddit](https://procaccia.info/wp-content/uploads/2020/03/spliddit.pdf). Navigation, guided discussions and the method library support Chinese and English. Some examples, manual flows and solver details remain in English.
 
 ## Browser edition
 
-The [GitHub Pages site](https://smu-diga.github.io/deal/) runs the Rust solver and local drafting rules in WebAssembly. Take turns on one device. Switch participants to review answers or switch to the organizer to delete a discussion. Your notes and scores stay in browser storage. There are no OpenAI calls or shared database. Links to external sources open separately.
+The [GitHub Pages site](https://smu-diga.github.io/deal/) runs the Rust solver and local drafting rules in WebAssembly. Rules cover familiar topics such as weekdays, meals and chores. Edit the notes or propose your own plan if the rules miss what you meant. You can find saved discussions under **My events** and delete a shared decision under **View notes**. Your notes and scores stay in browser storage. There are no OpenAI calls or shared database. Links to external sources open separately.
+
+For separate reviews, select **Methods and examples** and [Review individually](https://smu-diga.github.io/deal/?setup=guided&lang=en). In that flow, each person checks their preferences. The solver tests the proposal against the reports and shows the checks. Switch to the organizer to delete a discussion.
 
 Tap **Voice input** to dictate, then stop and review the text before you submit. Deal uses [browser speech recognition](https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition) when available. It prefers an installed on-device language pack. If on-device recognition cannot be confirmed, you must opt in before the browser can use a speech service that may process audio online. Deal does not keep recordings. Keyboard dictation is an alternative on unsupported browsers.
 
@@ -29,12 +35,13 @@ rustup target add wasm32-unknown-unknown
 python3 scripts/build_pages.py
 ```
 
-Open `target/Deal.html` directly or serve `target/pages/` on localhost. The browser tests need Python Playwright and Chromium. They cover subdirectory navigation, offline creation and reload, participant switching, examples, rent division and deletion.
+Open `target/Deal.html` directly or serve `target/pages/` on localhost. The browser tests need Python Playwright and Chromium. They cover shared decisions, simulated speech input, offline creation and reload, individual reviews, examples, rent division and deletion.
 
 ```sh
-python3 tests/pages_smoke.py
-python3 tests/pages_smoke.py target/Deal.html
+python3 -B tests/pages_smoke.py
+python3 -B tests/pages_smoke.py target/Deal.html
 python3 -B tests/ui_smoke.py
+python3 -B tests/ui_smoke.py target/Deal.html
 ```
 
 ## Optional server edition
