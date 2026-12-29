@@ -1,8 +1,8 @@
 # Deal
 
-Deal helps small groups make decisions. Describe the disagreement, pick a method, invite participants and submit private preferences. When everyone has submitted, the Rust solver produces a proposal, checks it against the reports and shows its reasoning. A failed check or an infeasible request stays visible.
+Deal helps small groups make decisions. Start with a short thought from each person, review a common list of options and confirm individual preferences. The Rust solver produces a proposal, checks it against the reports and shows its reasoning. A failed check or an infeasible request stays visible.
 
-This is a local English-language prototype inspired by [Goldman and Procaccia’s Spliddit](https://procaccia.info/wp-content/uploads/2020/03/spliddit.pdf). It implements four familiar decision methods and an experimental mode for finite sets of proposals.
+This local prototype is inspired by [Goldman and Procaccia’s Spliddit](https://procaccia.info/wp-content/uploads/2020/03/spliddit.pdf). Guided discussions support Chinese and English. The manual setup, method library and detailed solver logs are in English.
 
 ## Run
 
@@ -16,7 +16,20 @@ Open [Deal on this computer](http://127.0.0.1:3030). The five examples use ficti
 
 - [Split rent](http://127.0.0.1:3030/examples/rent) assigns three rooms and checks whether anyone would prefer to swap at the quoted rents.
 - [Share a studio](http://127.0.0.1:3030/examples/research) demonstrates a veto and a two-week rotation. Compare a [case that takes eight weeks](http://127.0.0.1:3030/examples/research?case=long) with [incompatible minimums](http://127.0.0.1:3030/examples/research?case=infeasible).
-- For an actual event, try “Three of us need to split $3,600 rent. Rooms are Balcony, Garden and Loft.” Choose three people, check the draft and enter your name. To test all roles on one machine, open the invitation in separate browser profiles. Private windows in a single browser can share a profile.
+- For a [manual event](http://127.0.0.1:3030/?setup=manual), try “Three of us need to split $3,600 rent. Rooms are Balcony, Garden and Loft.” Choose three people, check the draft and enter your name.
+
+### Talk it through
+
+1. Open the [Chinese](http://127.0.0.1:3030/?lang=zh) or [English](http://127.0.0.1:3030/?lang=en) home page. Tap a topic, type a few words or continue with “Not sure yet”. The default group size is two. Names are assigned automatically.
+2. **Together on one device**, choose “Pass this device”. The second person enters their thought and joins. You can switch between participants in that browser. **Both people can see both sets of answers on a shared device.** For privacy, use separate browser profiles or devices and copy the invitation link instead.
+3. Each person can start with a difficulty. Try “周三我要接孩子，绝对不能开会，只能周五。” and “我希望周三开会，周五也可以。” The first person should see a Wednesday veto. Confirming these drafts yields Friday.
+4. Deal asks about one missing preference at a time. Tap a summarized answer to correct it. Prefer, Works and If needed correspond to 90, 50 and 10 points. Never rules out an option in every round. The default minimum is 50. Expand the minimum to change it. Only your explicit confirmation submits a ballot.
+5. Open “Why this result?” for the reasoning and limits. If a single choice fails, Deal can preview a feasible rotation under the same reported requirements or suggest a new idea for review. Neither changes the original conclusion. For example, if one person wants hot pot and the other wants sushi, each vetoing the other’s choice, try ordering separately and eating together.
+6. Add a detail or change the options without starting over. The group must confirm each revision. Unchanged answers can be reused as private drafts. The previous outcome is in Discussion details.
+
+Local rules recognize some common times, places, meals, chores, quiet hours and explicit lists such as “选项：读书、散步”. For an unfamiliar decision you can enter your own options. The manual wizard, specialized methods and examples are available under **Methods and examples**.
+
+Guided discussions use the **custom problem** model below with two to six concrete options. Numeric limits, dependencies, dates and other constraints expressed only in prose are not enforced automatically. Ensure each option describes a complete action, rule out options that break a hard constraint and correct any mistaken interpretation. The model does not verify that it understood the original notes. For room prices or individual item assignments, choose the corresponding manual method.
 
 ### Configuration
 
@@ -24,7 +37,7 @@ Open [Deal on this computer](http://127.0.0.1:3030). The five examples use ficti
 | --- | --- | --- |
 | `DEAL_ADDR` | `127.0.0.1:3030` | Host and port for the HTTP listener |
 | `DEAL_DB` | `var/deal.sqlite` | SQLite file relative to the working directory. Use `:memory:` for disposable runs |
-| `OPENAI_API_KEY` | Unset | Enables optional English language assistance on the server |
+| `OPENAI_API_KEY` | Unset | Enables optional language assistance on the server |
 | `OPENAI_MODEL` | `gpt-5.4-mini` | Model for structured responses |
 
 By default, invitation links work on the host computer. For a trusted local network, bind to the host’s LAN address, for example `DEAL_ADDR=192.168.1.20:3030 cargo run --locked` using an address actually assigned to that machine. Open Deal through that address before copying links. Everyone must be able to reach the same server.
@@ -39,16 +52,17 @@ When enabled, the following actions call the [Responses API with structured outp
 
 | Action | Input sent to OpenAI |
 | --- | --- |
+| Guided draft, only if everyone opts in | All participants’ notes together to propose options and a question. Each individual’s note and the shared options separately to draft private responses. Revisions can repeat these calls and include the last question, options, frequency and whether the requirements were met |
 | Get started or Suggest a method | Description and group size, unless a prior setup is reused |
 | Draft scores | The current participant’s note, options, method and rent total |
 | Explain with AI | Description, group size, options and public outcome fields, including any names in the allocation |
 | Suggest new proposals | The question, options, frequency and public findings from a custom event |
 
-Scores entered directly into the form go to the Rust app. Deal does not persist free-text preference notes. A model explanation is shared within the event. Follow-up proposals require a new event and fresh reports. An AI response cannot create a verification result.
+Scores entered directly into the form go to the Rust app. Guided discussions store notes and hints in the local SQLite file for revision. The API returns a member’s original note and hints only with that member’s token. Shared-device mode saves both tokens in that browser profile. Shared proposals, questions and outcomes may reveal details. Avoid sensitive information. Delete the discussion to remove its record. In manual events, free-text preference notes are transient, an AI explanation is shared within the event, and follow-up proposals require a new event. An AI response cannot create a verification result.
 
 ## Decisions and guarantees
 
-Events accept two to six people and two to ten options. Each result is conditional on the reported data and the assumptions of the selected model. No method here guarantees truthful reporting.
+Events accept two to six people. Guided events compare two to six options and manual events accept up to ten. Each result is conditional on the reported data and the assumptions of the selected model. No method here guarantees truthful reporting.
 
 | Method | Input | What the solver checks |
 | --- | --- | --- |
@@ -66,15 +80,15 @@ The references explain the underlying ideas. Implementation choices such as the 
 2. If repetition is allowed and no single option works, enumerate all count vectors for up to seven equally weighted rounds. Maximize the smallest surplus over each person’s own minimum, then the total score, then prefer a shorter schedule.
 3. If those rounds all fail, solve the corresponding [matrix game using linear programming duality](https://web.stanford.edu/class/msande211x/Lecture07LPML.pdf). An exact mixture gives a lower bound. A weighting of participants supplies an upper bound for every possible cycle length. Deal reports the stronger conclusion only when the two agree. A resulting cycle can be very long and need not be the shortest feasible one.
 4. Independently compare three one-time selection rules. Stress tests change individual ratings to 0 or 100 while keeping vetoes and minimums fixed. A fictional counterexample illustrates why a good sample result cannot establish a universal incentive guarantee. The comparison never changes the announced rule after voting.
-5. Reuse a setup or ask for new proposals to test. The home page recalls the latest completed event with the same question and group size in the current browser, ignoring case and extra whitespace. A new event always requires new preferences.
+5. Reuse a setup or ask for new proposals to test. Manual setup recalls the latest completed event with the same question and group size in the current browser, ignoring case and extra whitespace. A new event always requires new preferences.
 
 This is a bounded experiment on a stated model. It cannot discover every relevant paper, infer constraints the group never entered, or prove arbitrary new mechanism-design theorems. The [automated mechanism design literature](https://www.cs.cmu.edu/~sandholm/amd_overview.cp03.pdf) motivates the separation between searching for a rule and verifying its properties.
 
 ## Access and privacy
 
-Anyone with an invitation can read the title, description, options and participation counts and can claim an open spot. A per-event bearer token in local browser storage identifies each participant. Clearing site data loses that access. Anyone using the same browser profile can access its events.
+Anyone with an invitation can read the title, description and participation counts and can claim an open spot. Guided options are visible to members only. Manual options are visible on the invitation. A per-event bearer token in local browser storage identifies each participant. Clearing site data loses that access. Anyone using the same browser profile can access its events.
 
-Members see names, submission status, their own report and the group result. The last submission freezes all reports atomically. Joined participants never receive other people’s raw reports through the API. Public outcomes and aggregate checks may still reveal information, especially in small groups. The SQLite file contains the reports in plaintext and stores only digests of tokens. The organizer can delete the event.
+Members see names, submission status, their own report and the group result. The last submission freezes all reports for that revision atomically. Joined participants never receive other people’s raw reports through the API. Public outcomes and aggregate checks may still reveal information, especially in small groups. The SQLite file contains the reports in plaintext and stores only digests of tokens. The organizer can delete the event.
 
 ## Development
 
@@ -85,6 +99,7 @@ cargo test --locked
 ```
 
 - `src/events.rs` manages SQLite transactions, validation and participant views. `src/api_tests.rs` exercises the HTTP router.
+- `src/events/guided.rs` manages revisions and confirmations. `src/intake.rs` drafts options and individual hints. After `cargo build --locked`, run `python3 tests/guided_smoke.py` with Python Playwright and Chromium installed to test shared-device and separate-browser sessions on a disposable local database.
 - `src/mechanisms.rs`, `src/research.rs`, `src/lottery.rs` and `src/design.rs` implement the solvers and the separate rule experiment.
 - `src/language.rs` contains model requests, validation and local drafting. Tests run without an API key.
 - `src/examples.json` holds fictional reports. `src/examples.rs` runs the same decision engine on them.

@@ -201,12 +201,17 @@ pub fn investigate(options: &[String], reports: &[Report]) -> Value {
     };
     let schedule = allowed
         .iter()
-        .zip(counts)
+        .zip(counts.iter().copied())
         .filter(|(_, count)| *count > 0)
         .map(|(&j, count)| format!("{count} × “{}”", options[j]))
         .collect::<Vec<_>>()
         .join(", ");
     let bound = points(surplus, period);
+    // String integers keep all certificate arithmetic exact in the browser.
+    let mut by_option = vec!["0".to_owned(); options.len()];
+    for (&j, count) in allowed.iter().zip(&counts) {
+        by_option[j] = count.to_string();
+    }
     let feasible = surplus >= 0;
     let (title, summary) = if feasible {
         (
@@ -232,6 +237,7 @@ pub fn investigate(options: &[String], reports: &[Report]) -> Value {
     };
     json!({
         "title": title, "summary": summary, "proof": proof, "feasible": feasible,
+        "counts": by_option, "period": period.to_string(), "surplus": surplus.to_string(),
         "limits": [
             "This check assumes equally weighted rounds in any order. Every veto applies in every round.",
             "The cycle maximizes the lowest average surplus. Its length is not necessarily minimal.",

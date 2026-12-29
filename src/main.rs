@@ -4,6 +4,7 @@ mod api_tests;
 mod design;
 mod events;
 mod examples;
+mod intake;
 mod language;
 mod lottery;
 mod mechanisms;
@@ -117,6 +118,16 @@ fn app(connection: rusqlite::Connection) -> Router {
             "/app.js",
             "text/javascript",
             include_bytes!("../static/app.js"),
+        ),
+        (
+            "/guided.js",
+            "text/javascript",
+            include_bytes!("../static/guided.js"),
+        ),
+        (
+            "/guided-result.js",
+            "text/javascript",
+            include_bytes!("../static/guided-result.js"),
         ),
         (
             "/icons.js",

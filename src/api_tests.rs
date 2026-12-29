@@ -361,6 +361,7 @@ async fn eight_round_solution_requires_explicitly_repeatable_decision() {
         assert_eq!(closed["one_time"], one_time);
         let result = &closed["result"];
         assert_eq!(result["feasible"], false);
+        assert!(result.get("rotation_preview").is_none());
         if one_time {
             assert_eq!(result["experiments"].as_array().unwrap().len(), 1);
             assert!(result.get("extended").is_none());
@@ -379,4 +380,286 @@ async fn eight_round_solution_requires_explicitly_repeatable_decision() {
         }
         expect(&app, "POST", &proposals, "", json!({}), 401).await;
     }
+}
+
+async fn guided_pair(app: &Router, note: &str) -> (String, String, String, Value) {
+    let input = json!({"name":"甲","people":2,"zh":true,"note":note,"ai":false});
+    let created = expect(app, "POST", "/api/guided", "", input, 200).await;
+    let path = format!("/api/events/{}", created["id"].as_str().unwrap());
+    let owner = created["token"].as_str().unwrap().to_owned();
+    let guest = join(app, &path, "乙").await;
+    let initial = view(app, &path, &owner).await;
+    assert_eq!(initial["guided"]["stage"], "collecting");
+    assert_eq!(initial["me"]["note"], note);
+    (path, owner, guest, initial["guided"]["revision"].clone())
+}
+
+fn confirm(revision: &Value, values: [i64; 2]) -> Value {
+    json!({"action":"confirm","revision":revision,"values":values,"floor":50})
+}
+
+#[tokio::test]
+async fn guided_drafts_need_confirmation_and_respect_a_chinese_veto() {
+    let app = app();
+    let (path, owner, guest, start) =
+        guided_pair(&app, "周三我要接孩子，绝对不能开会，只能周五。").await;
+    let route = format!("{path}/guide");
+    let story = json!({"action":"story","revision":start,"note":"我希望周三开会，周五也可以。"});
+    let review = expect(&app, "POST", &route, &guest, story, 200).await;
+    assert!(!review.to_string().contains("接孩子"));
+    let revision = &review["guided"]["revision"];
+    assert_ne!(revision, &start);
+    assert_eq!(review["guided"]["stage"], "review");
+    assert_eq!(review["options"], json!(["周三", "周五"]));
+    assert_eq!(review["submitted"], 0);
+    let draft = view(&app, &path, &owner).await;
+    assert_eq!(draft["me"]["hints"]["values"][0], -1);
+    assert!(draft["me"]["report"].is_null());
+    assert!(draft["result"].is_null());
+
+    let first = confirm(revision, [-1, 50]);
+    let waiting = expect(&app, "POST", &route, &owner, first, 200).await;
+    assert_eq!(waiting["submitted"], 1);
+    assert!(waiting["result"].is_null());
+    let second = confirm(revision, [90, 50]);
+    let mut done = expect(&app, "POST", &route, &guest, second, 200).await;
+    assert_eq!(done["guided"]["stage"], "done");
+    assert_eq!(done["result"]["feasible"], true);
+    assert!(done["result"].get("rotation_preview").is_none());
+    assert_eq!(done["result"]["allocations"][0]["items"], json!(["周五"]));
+    // The participant's own draft is private, just like their submitted report.
+    done["me"].as_object_mut().unwrap().remove("hints");
+    assert_private(&done, json!({"values":[90,50],"floor":50}));
+    let public = view(&app, &path, "").await;
+    assert_private(&public, Value::Null);
+    for text in ["接孩子", "希望周三", "周三", "周五"] {
+        assert!(!public.to_string().contains(text));
+    }
+    let changed = json!({"action":"model","revision":revision,"options":["周五","周四","周三"],"one_time":true});
+    let next = expect(&app, "POST", &route, &owner, changed, 200).await;
+    // “Only Friday” also rules out the new Thursday slot for the owner.
+    assert_eq!(next["me"]["hints"]["values"], json!([50, -1, -1]));
+    assert_eq!(next["me"]["hints"]["mode"], "revised");
+    assert_eq!(next["guided"]["previous"]["plan"], json!(["周五"]));
+    assert_eq!(next["submitted"], 0);
+    assert!(next["result"].is_null());
+    let other = view(&app, &path, &guest).await;
+    assert_eq!(other["me"]["hints"]["values"], json!([50, null, 90]));
+    assert!(!view(&app, &path, "").await.to_string().contains("周五"));
+}
+
+#[tokio::test]
+async fn guided_clarification_and_revision_require_fresh_confirmations() {
+    let app = app();
+    let (path, owner, guest, start) = guided_pair(&app, "我还说不清。").await;
+    let route = format!("{path}/guide");
+    let story = json!({"action":"story","revision":start,"note":"不知道。"});
+    let clarify = expect(&app, "POST", &route, &guest, story, 200).await;
+    let guide = &clarify["guided"];
+    assert_eq!(guide["stage"], "clarify");
+    assert!(!guide["question"].as_str().unwrap().trim().is_empty());
+    let model = |revision: &Value, one_time: bool| json!({"action":"model","revision":revision,"options":["周三","周五"],"one_time":one_time});
+    let mut current = guide["revision"].clone();
+    for once in [true, false] {
+        let update = model(&current, once);
+        let review = expect(&app, "POST", &route, &owner, update, 200).await;
+        let revision = &review["guided"]["revision"];
+        assert_ne!(revision, &current);
+        assert_eq!(review["guided"]["stage"], "review");
+        assert_eq!(review["submitted"], 0);
+        assert!(review["result"].is_null());
+        assert!(view(&app, &path, &guest).await["me"]["report"].is_null());
+        let stale = confirm(&current, [90, 10]);
+        expect(&app, "POST", &route, &guest, stale, 409).await;
+        let first = confirm(revision, [90, 10]);
+        let second = confirm(revision, [10, 90]);
+        let waiting = expect(&app, "POST", &route, &owner, first, 200).await;
+        assert!(waiting["result"].is_null());
+        let done = expect(&app, "POST", &route, &guest, second, 200).await;
+        assert_eq!(done["result"]["feasible"], !once);
+        assert_eq!(done["one_time"], once);
+        if once {
+            assert_eq!(
+                done["result"]["rotation_preview"],
+                json!({"period":"2","plan":["周三","周五"]})
+            );
+            assert_eq!(done["result"]["experiments"].as_array().unwrap().len(), 1);
+            assert!(done["result"].get("extended").is_none());
+            let original = view(&app, &path, &owner).await;
+            assert_eq!(original["result"], done["result"]);
+            assert_eq!(
+                original["me"]["report"],
+                json!({"values":[90,10],"floor":50})
+            );
+        } else {
+            assert!(done["result"].get("rotation_preview").is_none());
+            assert_eq!(
+                done["result"]["allocations"][0]["items"],
+                json!(["周三", "周五"])
+            );
+        }
+        current = revision.clone();
+    }
+    let edit = json!({"action":"story","revision":current,"note":"只能周五，周三不能开会。"});
+    let reopened = expect(&app, "POST", &route, &guest, edit, 200).await;
+    assert_ne!(reopened["guided"]["revision"], current);
+    assert!(reopened["result"].is_null());
+    assert_eq!(reopened["submitted"], 0);
+}
+
+#[tokio::test]
+async fn guided_preview_requires_a_feasible_rotation_and_preserves_vetoes() {
+    let app = app();
+    for (a, b, preview) in [
+        // Only the ratio 1:7 meets these minimums. Nobody may use the third slot.
+        (
+            ([90, 10, -1], 20),
+            ([10, 90, 90], 80),
+            json!({"period":"8","plan":["周三 × 1","周五 × 7"]}),
+        ),
+        (([90, 10, -1], 60), ([10, 90, 90], 60), Value::Null),
+        (([90, -1, -1], 50), ([-1, 10, 90], 50), Value::Null),
+        (([90, 50, -1], 70), ([50, 90, 10], 70), Value::Null),
+    ] {
+        let (path, owner, guest, start) = guided_pair(&app, "选项：周三、周五、周六").await;
+        let route = format!("{path}/guide");
+        let story = json!({"action":"story","revision":start,"note":"还不确定。"});
+        let review = expect(&app, "POST", &route, &guest, story, 200).await;
+        let ballot = |(values, floor): ([i64; 3], i64)| json!({"action":"confirm","revision":review["guided"]["revision"],"values":values,"floor":floor});
+        expect(&app, "POST", &route, &owner, ballot(a), 200).await;
+        let done = expect(&app, "POST", &route, &guest, ballot(b), 200).await;
+        let result = &done["result"];
+        assert_eq!(result["feasible"], false);
+        assert_eq!(
+            result.get("rotation_preview"),
+            (!preview.is_null()).then_some(&preview)
+        );
+    }
+}
+
+#[tokio::test]
+async fn guided_hints_follow_unchanged_labels_across_consecutive_edits() {
+    let app = app();
+    let (path, owner, guest, start) = guided_pair(&app, "还没想好。").await;
+    let route = format!("{path}/guide");
+    let story = json!({"action":"story","revision":start,"note":"选项：A、B"});
+    let review = expect(&app, "POST", &route, &guest, story, 200).await;
+    let mut revision = review["guided"]["revision"].clone();
+    let mut ballot = confirm(&revision, [10, -1]);
+    ballot["floor"] = json!(60);
+    expect(&app, "POST", &route, &owner, ballot, 200).await;
+    for (options, expected) in [
+        (json!(["B", "A", "C"]), json!([-1, 10, null])),
+        (json!(["A", "C", "D"]), json!([10, null, null])),
+        (json!(["B", "A"]), json!([null, 10])),
+    ] {
+        let edit = json!({"action":"model","revision":revision,"options":options,"one_time":true});
+        let update = expect(&app, "POST", &route, &guest, edit, 200).await;
+        revision = update["guided"]["revision"].clone();
+        let own = view(&app, &path, &owner).await;
+        assert_eq!(own["submitted"], 0);
+        assert!(own["me"]["report"].is_null());
+        assert_eq!(own["me"]["hints"]["values"], expected);
+        assert_eq!(own["me"]["hints"]["floor"], 60);
+        assert_ne!(update["me"]["hints"]["mode"], "revised");
+    }
+    let changed = json!({"action":"story","revision":revision,"note":"我改主意了。"});
+    let updated = expect(&app, "POST", &route, &owner, changed, 200).await;
+    assert_ne!(updated["me"]["hints"]["mode"], "revised");
+    assert!(updated["me"]["hints"]["floor"].is_null());
+}
+
+#[tokio::test]
+async fn guided_actions_reject_invalid_input_and_legacy_bypasses() {
+    let app = app();
+    let (path, owner, guest, start) = guided_pair(&app, "周三可以。").await;
+    let route = format!("{path}/guide");
+    let (legacy, foreign) = create(&app, "research").await;
+    let story = json!({"action":"story","revision":start,"note":"周五可以。"});
+    for token in ["", &foreign] {
+        expect(&app, "POST", &route, token, story.clone(), 401).await;
+    }
+    expect(
+        &app,
+        "POST",
+        &format!("{legacy}/guide"),
+        &foreign,
+        story.clone(),
+        409,
+    )
+    .await;
+    let model = json!({"action":"model","revision":start,"options":["A","B"],"one_time":true});
+    for premature in [model, confirm(&start, [90, 50])] {
+        expect(&app, "POST", &route, &owner, premature, 409).await;
+    }
+    let review = expect(&app, "POST", &route, &guest, story, 200).await;
+    let rev = &review["guided"]["revision"];
+    expect(
+        &app,
+        "PUT",
+        &format!("{path}/report"),
+        &guest,
+        json!({"values":[50,50]}),
+        409,
+    )
+    .await;
+    expect(
+        &app,
+        "POST",
+        &format!("{path}/extract"),
+        &guest,
+        json!({"note":"50,50"}),
+        409,
+    )
+    .await;
+    for bad in [
+        json!({"action":"story","revision":rev,"note":"   "}),
+        json!({"action":"model","revision":rev,"options":["A"," a "],"one_time":true}),
+        json!({"action":"confirm","revision":rev,"values":[null,50],"floor":50}),
+        json!({"action":"confirm","revision":rev,"values":[10,50],"floor":101}),
+        json!({"action":"confirm","revision":rev,"values":[10,50]}),
+        confirm(rev, [1, 50]),
+    ] {
+        expect(&app, "POST", &route, &guest, bad, 400).await;
+    }
+    assert_eq!(view(&app, &path, &guest).await, review);
+}
+
+#[tokio::test]
+async fn a_new_idea_does_not_change_the_result_or_inherit_an_answer() {
+    let app = app();
+    let (path, first, second, rev) = guided_pair(&app, "我想吃火锅").await;
+    let route = format!("{path}/guide");
+    let review = expect(
+        &app,
+        "POST",
+        &route,
+        &second,
+        json!({"action":"story","note":"我想吃寿司","revision":rev}),
+        200,
+    )
+    .await;
+    let rev = &review["guided"]["revision"];
+    assert_eq!(review["options"], json!(["火锅", "寿司"]));
+    expect(&app, "POST", &route, &first, confirm(rev, [90, -1]), 200).await;
+    let done = expect(&app, "POST", &route, &second, confirm(rev, [-1, 90]), 200).await;
+    assert_eq!(done["result"]["feasible"], false);
+    assert_eq!(done["result"]["allocations"], json!([]));
+    let idea = &done["result"]["next_option"];
+    assert_eq!(idea, "各自点餐，坐在一起吃");
+    assert_eq!(done["options"], review["options"]);
+    let model =
+        json!({"action":"model","options":["火锅","寿司",idea],"one_time":true,"revision":rev});
+    let draft = expect(&app, "POST", &route, &first, model, 200).await;
+    assert_eq!(draft["me"]["hints"]["values"], json!([90, -1, null]));
+    assert_eq!(draft["submitted"], 0);
+    let other = view(&app, &path, &second).await;
+    assert_eq!(other["me"]["hints"]["values"], json!([-1, 90, null]));
+    let reply = |values: [i64; 3]| json!({"action":"confirm","revision":draft["guided"]["revision"],"floor":50,"values":values});
+    let pending = expect(&app, "POST", &route, &first, reply([90, -1, 50]), 200).await;
+    assert!(pending["result"].is_null());
+    let done = expect(&app, "POST", &route, &second, reply([-1, 90, 50]), 200).await;
+    assert_eq!(done["result"]["allocations"][0]["items"], json!([idea]));
+    assert_eq!(done["result"]["feasible"], true);
+    assert!(done["result"].get("next_option").is_none());
 }

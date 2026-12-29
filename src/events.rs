@@ -1,5 +1,7 @@
 //! Event storage and participant-scoped HTTP views. Never serialize a stored
 //! event directly into a response. The first member owns the event.
+mod guided;
+
 use crate::{Report, language, resolve};
 use axum::{
     Json, Router,
@@ -21,6 +23,8 @@ use uuid::Uuid;
 
 pub fn router(db: Connection) -> Router {
     Router::new()
+        .route("/api/guided", post(guided::create))
+        .route("/api/events/{id}/guide", post(guided::change))
         .route("/api/events", post(create))
         .route("/api/events/{id}", get(show).delete(remove))
         .route("/api/events/{id}/join", post(join))
@@ -168,6 +172,8 @@ fn load(conn: &Connection, id: &str) -> Api<Event> {
 
 #[derive(Deserialize, Serialize)]
 struct Event {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    guided: Option<guided::Guide>,
     #[serde(default)]
     one_time: bool,
     title: String,
@@ -283,13 +289,27 @@ impl Event {
             let member = &self.members[i];
             json!({"name":member.name, "owner":i == 0, "report":member.report})
         });
-        Json(json!({
+        let mut view = json!({
             "id":id, "title":self.title, "description":self.description, "people":self.people,
             "kind":self.kind, "options":self.options, "total":self.total, "created":self.created,
             "one_time":self.one_time,
             "joined":self.members.len(), "submitted":self.members.iter().filter(|m| m.report.is_some()).count(),
             "members":members, "me":me, "result":viewer.and(self.result.as_ref())
-        }))
+        });
+        if let Some(guide) = &self.guided {
+            guide.add_view(&mut view, viewer);
+        }
+        Json(view)
+    }
+
+    fn require_manual(&self) -> Api<()> {
+        if self.guided.is_some() {
+            return Err(Error(
+                StatusCode::CONFLICT,
+                "Use the guided review for this event.",
+            ));
+        }
+        Ok(())
     }
 
     fn submit(&mut self, index: usize, ballot: Ballot) -> Api<()> {
@@ -381,8 +401,8 @@ async fn create(State(db): State<Store>, body: Body<Create>) -> Reply {
         options.push(label);
     }
     let (owner, token) = member(&input.name)?;
-    let id = Uuid::new_v4().to_string();
     let event = Event {
+        guided: None,
         title: text(
             &input.title,
             80,
@@ -407,6 +427,11 @@ async fn create(State(db): State<Store>, body: Body<Create>) -> Reply {
         members: vec![owner],
         result: None,
     };
+    insert(db, event, token).await
+}
+
+async fn insert(db: Store, event: Event, token: String) -> Reply {
+    let id = Uuid::new_v4().to_string();
     db.run(move |conn| {
         conn.execute(
             "INSERT INTO events (id,payload) VALUES (?1,?2)",
@@ -423,11 +448,18 @@ async fn show(State(db): State<Store>, Path(id): Path<String>, headers: HeaderMa
 }
 
 async fn join(State(db): State<Store>, Path(id): Path<String>, body: Body<Join>) -> Reply {
-    let (new_member, token) = member(&parse(body)?.name)?;
+    let mut name = parse(body)?.name;
     db.edit(id, move |event, id| {
         if event.members.len() >= event.people {
             return Err(Error(StatusCode::CONFLICT, "This event is full."));
         }
+        if let Some(guide) = &event.guided
+            && name.trim().is_empty()
+        {
+            // Pick the nickname under the same lock as the seat allocation.
+            name = guide.nickname(&event.members);
+        }
+        let (new_member, token) = member(&name)?;
         let name = new_member.name.to_lowercase();
         if event.members.iter().any(|m| m.name.to_lowercase() == name) {
             return Err(Error(StatusCode::CONFLICT, "That name is already in use."));
@@ -447,6 +479,7 @@ async fn report(
     let ballot = parse(body)?;
     db.edit(id, move |event, id| {
         let index = event.require_member(&headers)?;
+        event.require_manual()?;
         event.submit(index, ballot)?;
         Ok(event.view(id, Some(index)))
     })
@@ -467,6 +500,7 @@ async fn extract(
     )?;
     let event = db.read(&id).await?;
     event.require_member(&headers)?;
+    event.require_manual()?;
     if event.result.is_some() {
         return Err(CLOSED);
     }
@@ -486,6 +520,7 @@ async fn explain(
     }
     let event = db.read(&id).await?;
     let index = event.require_member(&headers)?;
+    event.require_manual()?;
     let result = event.result.as_ref().ok_or(Error(
         StatusCode::CONFLICT,
         "Wait for all reports before requesting an explanation.",
@@ -522,6 +557,7 @@ async fn explain(
 async fn proposals(State(db): State<Store>, Path(id): Path<String>, headers: HeaderMap) -> Reply {
     let event = db.read(&id).await?;
     event.require_member(&headers)?;
+    event.require_manual()?;
     let result = event
         .result
         .as_ref()

@@ -1,4 +1,5 @@
 import {icon as i,drawing} from './icons.js'
+import {guidedUI,sharedDevice} from './guided.js'
 
 const $ = (q,el=document) => el.querySelector(q)
 const $$ = (q,el=document) => [...el.querySelectorAll(q)]
@@ -43,10 +44,10 @@ const methods = {
 const kinds = Object.keys(methods)
 const key = 'deal.access.'
 const saved = () => Object.keys(localStorage).filter(k=>k.startsWith(key)).map(k=>k.slice(key.length)).filter(k=>/^[a-f0-9-]{36}$/.test(k))
-const access = id => localStorage.getItem(key+id)
+const access = id => sharedDevice.active(id)||localStorage.getItem(key+id)
 function storeAccess({id,token},name) {
   localStorage.setItem(key+id,token)
-  localStorage.setItem('deal.name', name.trim())
+  if(name?.trim())localStorage.setItem('deal.name', name.trim())
   location.href='/events/'+id
 }
 async function api(url,body,method=body?'POST':'GET',id=null) {
@@ -82,8 +83,8 @@ function dialog(content){
 function help(){
   dialog(`<h2>How Deal works</h2>
     <ol class="steps">
-    <li><b>Describe a decision</b><p>Choose a template or write in your own words. Review the suggested method, options and group size before creating an event.</p></li>
-    <li><b>Invite your group</b><p>Everyone opens the link in their own browser and submits preferences privately. Each person can edit until the last submission.</p></li>
+    <li><b>Start with one thought</b><p>Describe what feels difficult. The group can start without a list of options. For rent, goods or tasks you can also choose a template.</p></li>
+    <li><b>Invite your group</b><p>Everyone opens the link in their own browser. In a guided discussion, Deal suggests options after everyone shares. Check the draft together and confirm your own preferences privately.</p></li>
     <li><b>Check the proposal</b><p>Deal computes a result and checks each claim. Explore the proof and limits. In research mode you can see which rotations failed and compare alternative rules.</p></li></ol>
     <p class="smallprint">${ai?'OpenAI can draft preferences and explain solutions. Only the Rust solver computes and checks them.':'Drafts use local rules. No model is connected.'} Access is saved in this browser.</p>
     <a href="/examples/rent" class="btn">Try an example ${i('right')}</a>`)
@@ -103,20 +104,24 @@ function peopleSelect(n){
 // Only compare descriptions in events this browser already has access to.
 // A matching question can reuse its setup, never its participants' scores.
 const normalize = text => text.toLowerCase().trim().replace(/\s+/g,' ')
-function home(){
+function home(manual=false){
   main.innerHTML=`<section class="hero">
     <img alt="" src="/picnic.webp" fetchpriority="high" class="picnic">
-    <div class="hero-copy"><h1>Find common ground.</h1>
+    <div class="hero-copy">${manual?`<h1>Find common ground.</h1>
     <p>Describe a decision, invite your group, and get a fair<br class="wide"> proposal backed by research.</p>
     <form class="composer">
       <textarea name="description" maxlength="1500" aria-label="What do you need to decide?" placeholder="What do you need to decide together?" required></textarea>
       <div class="flex between"><label class="people">${i('people',19)}${peopleSelect(3)}${i('chevron',15)}</label>
       <button class="btn">Get started ${i('right')}</button></div>
-    </form>${ai?'<small>Get started sends your description to OpenAI for a draft.</small>':''}</div>
+    </form>${ai?'<small>Get started sends your description to OpenAI for a draft.</small>':''}
+    <button class="plain textlink switch-flow" id="talk">Start with one thought instead</button>` : ''}</div>
   </section>
-  <section><div class="section-head"><h2>Start with a template</h2>${link('/methods','View methods')}</div>
+  ${manual?`<section><div class="section-head"><h2>Start with a template</h2>${link('/methods','View methods')}</div>
   <div class="cards">${kinds.map(k=>`<a class="template" href="/new?kind=${k}">${drawing(k)}${i('diagonal',19)}<strong>${methods[k].name}</strong><span>${methods[k].short}</span></a>`).join('')}</div></section>
-  <div id="recent"></div>${examples()}`
+  <div id="recent"></div>${examples()}` : ''}`
+  if(!manual)return guided.home($('.hero-copy'),()=>home(true))
+  const previous=loadList($('#recent'),true).catch(()=>[])
+  $('#talk').onclick=()=>home()
   const form=$('.composer')
   form.onsubmit=e=>{
     e.preventDefault()
@@ -134,7 +139,6 @@ function home(){
       newEvent({description,people,...draft})
     },'Finding a method…')
   }
-  const previous=loadList($('#recent'),true).catch(()=>[])
 }
 function examples(){
   return `<section><div class="section-head"><h2>Explore examples</h2></div><div class="event-list">${['rent','chores','research','goods','choice'].map((k,n)=>{
@@ -240,17 +244,29 @@ async function loadList(container, recent=false){
   const ids=saved()
   const rows=await Promise.all(ids.map(async id=>{
     try{return await eventApi(id)}
-    catch(e){if([401,404].includes(e.status)){localStorage.removeItem(key+id);return null}throw e}
+    catch(e){
+      if(e.status===404){localStorage.removeItem(key+id);sharedDevice.clear(id);return null}
+      if(e.status===401)return null
+      throw e
+    }
   }))
   let entries=rows.filter(Boolean).sort((a,b)=>b.created-a.created)
+  const t=recent?((cn,en)=>en):guided.t
   if(!entries.length){
-    container.innerHTML=recent?'':`<div class="panel empty">${drawing('rent',82)}<h2>No events yet</h2><p>Events you create or join in this browser will appear here.</p><a class="btn" href="/new">${i('plus')} New event</a></div>`
+    container.innerHTML=recent?'':`<div class="panel empty">${drawing('rent',82)}<h2>${t('还没有讨论','No discussions yet')}</h2><p>${t('在此浏览器创建或加入的讨论会出现在这里。','Discussions you start or join in this browser will appear here.')}</p><a class="btn" href="/?lang=${t('zh','en')}">${i('plus')} ${t('新讨论','New discussion')}</a></div>`
     return []
   }
   const all=entries
   if(recent)entries=entries.slice(0,3)
   container.innerHTML=`${recent?`<div class="section-head"><h2>Recent events</h2>${link('/events','My events')}</div>`:''}
-  <div class="event-list">${entries.map(e=>`<a href="/events/${e.id}" class="row"><span class="tiny-art ${e.kind}">${drawing(e.kind,36)}</span><strong>${esc(e.title)}</strong><span class="muted">${methods[e.kind].name}</span><span class="status ${e.result?'done':''}">${e.result?'Results ready':e.submitted+' of '+e.people+' submitted'}</span><span class="textlink">Open ${i('right',16)}</span></a>`).join('')}</div>`
+  <div class="event-list">${entries.map(e=>{
+    const g=e.guided
+    const names=g?e.options.join(t('、',' · ')):''
+    const title=names?Array.from(names).slice(0,60).join('')+(Array.from(names).length>60?'…':''):e.title
+    const subtitle=g?new Date(e.created).toLocaleString(t('zh-CN','en-GB'),{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}):methods[e.kind].name
+    const status=e.result?t('已有结果','Results ready'):g?.stage==='collecting'?t('等大家发言','Collecting thoughts'):g?.stage==='clarify'?t('需要补充','One more detail'):g?t('待确认','Review answers'):`${e.submitted}/${e.people} ${t('已提交','submitted')}`
+    return `<a href="/events/${e.id}" class="row"><span class="tiny-art ${e.kind}">${drawing(e.kind,36)}</span><strong>${esc(title)}</strong><span class="muted">${esc(subtitle)}</span><span class="status ${e.result?'done':''}">${status}</span><span class="textlink">${t('打开','Open')} ${i('right',16)}</span></a>`
+  }).join('')}</div>`
   return all
 }
 function intro(e,demo=false){
@@ -370,6 +386,7 @@ function result(e){
 let polling
 function viewEvent(e,edit=false){
   clearTimeout(polling)
+  if(e.guided)return guided.event(e)
   if(!e.me)return invitation(e)
   main.innerHTML=`${back('/events','My events')}${intro(e)}<div class="columns"><div>${e.result?result(e):preferences(e,edit)}
     ${e.result?'':`<div class="under">${details(methods[e.kind].theory,`<p>${methods[e.kind].why}</p><p>${methods[e.kind].limit}</p>`)}</div>`}</div>${sidebar(e)}</div>`
@@ -483,13 +500,16 @@ function demo(e,changed=false){
 function failed(err){
   main.innerHTML=`${back()}<div class="panel empty"><h2>${err.status===404?'We couldn’t find that event':'Something went wrong'}</h2><p>${esc(err.message)}</p><a class="btn" href="/">Back to home</a></div>`
 }
+const guided=guidedUI({main,esc,i,api,eventApi,storeAccess,busy,toast,back,dialog,details,result,failed,hasAI:()=>ai})
 async function init(){
   ai=(await api('config')).ai
-  if(path==='/')return home()
+  if(path==='/')return home(params.get('setup')==='manual')
   if(path==='/new')return newEvent({kind:params.get('kind')})
   if(path==='/methods')return library()
   if(path==='/events'){
-    main.innerHTML=`${back()}<div class="intro"><h1>My events</h1><p>Events you’ve created or joined in this browser.</p></div><div id="list"></div>`
+    guided.navigation()
+    const t=guided.t
+    main.innerHTML=`${back('/?lang='+t('zh','en'),t('首页','Home'))}<div class="intro"><h1>${t('我的讨论','My events')}</h1></div><div id="list"></div>`
     return loadList($('#list'))
   }
   const id=path.split('/').at(-1)

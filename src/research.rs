@@ -254,6 +254,8 @@ pub fn solve(options: &[String], reports: &[Report], one_time: bool) -> Value {
     }
     json!({
         "title": title, "summary": summary, "feasible": feasible, "method": method,
+        "surplus": (best.margin * rounds as i64 / SCALE).to_string(),
+        "checked": checked, "eligible": allowed.len(),
         "allocations": [{
             "name": if feasible { "Shared decision" } else { "For discussion only" },
             "items": items,

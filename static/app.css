@@ -331,3 +331,81 @@ dialog>p.smallprint{font-size:13px}
 .extension{margin-top:18px}
 .extension details{border-top:0;margin-top:0}
 .extension summary{padding-top:0}
+
+/* Guided discussions */
+.focus-home #new,.focus-home nav a:not([href^="/events"]),
+body:has(#guided) nav a:not([href^="/events"]){display:none}
+.focus-home .hero{margin-top:clamp(0px,6vh,80px)}
+.focus-home .hero-copy{padding-block:clamp(38px,6vw,78px)}
+.focus-home .picnic{object-fit:contain}
+.guided-start textarea{height:54px}
+.guided-start .people{flex-shrink:0}
+.switch-flow{margin-top:14px;max-width:520px}
+.switch-flow .textlink{font-size:13px}
+.ai-ok{display:flex;align-items:flex-start;gap:6px;margin-top:12px;font-size:13px;line-height:1.5;font-weight:450}
+.ai-ok input{flex-shrink:0}
+.quick{display:flex;gap:6px;flex-wrap:wrap;margin:9px 0 14px}
+.quick button{border-radius:16px;padding:6px 11px;background:#f0f6ef;color:var(--forest);font-size:13px}
+.quick button:hover{background:#d6ebd9}
+.hero-copy:lang(zh) h1,#guided:lang(zh) :is(h1,h2,h3){letter-spacing:0}
+#guided{max-width:640px;margin:clamp(4px,4vh,46px) auto 0}
+#guided :is(h1,h2,h3,legend,.textlink){overflow-wrap:anywhere}
+#guided h1,#guided .result>h2.outcome{font:normal clamp(27px,3.4vw,38px)/1.3 var(--serif);color:var(--forest)}
+#guided .result>h2.outcome{padding:0;background:none;margin-top:0}
+#guided .result>p{margin-bottom:16px}
+#guided .flex{flex-wrap:wrap}
+#guided .panel{padding:clamp(22px,4vw,38px);border-radius:20px;box-shadow:0 8px 34px #133d2907}
+#guided .fields{gap:19px}
+#guided .topline{margin:0 4px 14px}
+#guided .back{margin:0}
+#guided #progress>span,.speaker{display:flex;gap:7px;align-items:center;color:var(--muted);font-size:14px;overflow-wrap:anywhere}
+#guided .personal p{white-space:pre-wrap;margin:5px 0}
+#guided .refine{padding:18px 5px}
+#guided .discussion .panel+.panel{margin-top:12px}
+#guided aside{display:block;padding:0 4px}
+#guided aside details{border:none}
+#guided aside summary{font-size:14px;color:var(--muted);font-weight:490}
+#guided aside .detail-body{display:grid;grid-template-columns:minmax(0,1fr);gap:15px}
+#guided .invite p{margin-top:-10px}
+#stale{background:#fff4d9;padding:16px;border-radius:10px;margin-bottom:20px}
+.reply{border:none;margin:0;padding:0;min-width:0}
+.reply legend{font-size:20px;font-weight:600;padding:0;margin-bottom:14px;max-width:100%}
+.reply>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.reply label{position:relative;cursor:pointer}
+.reply input{position:absolute;width:1px;height:1px;opacity:0}
+.reply span{display:grid;place-items:center;text-align:center;border-radius:10px;border:1px solid var(--edge);min-height:48px;font-weight:560;padding:7px;line-height:1.25;height:100%}
+.reply small{display:block;margin:10px 0}
+.reply span:hover,.answer-line:hover{border-color:var(--green);background:var(--tint)}
+.reply input:checked+span{border-color:var(--green);background:var(--mint);color:var(--forest);font-weight:650;box-shadow:inset 0 0 0 1px}
+.reply input[value="-1"]:checked+span{border-color:var(--error);color:var(--error);background:#fff2ed}
+.reply input:focus-visible+span{outline:3px solid #5696d6;outline-offset:3px}
+#all-ok{margin-top:4px}
+.answer-line{display:flex;text-align:left;width:100%;gap:12px;align-items:center;padding:14px 12px;background:var(--tint);border:1px solid transparent;border-radius:11px;font-size:15px}
+.answer-line span{flex:1;overflow-wrap:anywhere}
+.answer-line b:not(.danger){color:var(--green)}
+.answer-line svg{color:var(--muted)}
+.answer-line+.answer-line,.reply:not([hidden])~#answers-so-far:not(:empty){margin-top:9px}
+.rule-note summary{font-size:14px;color:var(--green);padding:0}
+.rule-note details{border:none}
+.rule-note .detail-body{padding:10px 0 0}
+.rule-note .minimum{border:0;padding-top:10px}
+.rule-note p{font-size:14px}
+#clarify{align-self:center}
+@media(max-width:670px){
+ :is(.focus-home,body:has(#guided)) .bar-in{flex-wrap:nowrap;gap:10px;padding:0;height:64px}
+ :is(.focus-home,body:has(#guided)) nav{width:auto;order:0;margin:0;height:100%}
+ :is(.focus-home,body:has(#guided)) nav a{font-size:13px}
+ :is(.focus-home,body:has(#guided)) .tools{gap:8px}
+ :is(.focus-home,body:has(#guided)) #new{display:none}
+ .focus-home .hero{margin:0}
+ .focus-home .hero-copy{padding-block:27px 0}
+ .focus-home .picnic{object-fit:cover}
+ .quick{margin:4px 0 10px}
+ .quick button{font-size:12px;padding:6px 9px}
+ .switch-flow{gap:6px}
+ #guided{margin:0 auto}
+ #guided .panel .btn{padding:0 11px;white-space:normal}
+}
+@media print{
+ #guided :is(.personal,.refine,.topline,aside){display:none}
+}
