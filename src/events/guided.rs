@@ -34,13 +34,13 @@ impl Story {
 
 // Retain only confirmed answers. Inferred hints must never turn into
 // remembered choices just because someone edits a proposal twice.
-#[derive(Default, Serialize, Deserialize)]
+#[derive(Clone, Default, Serialize, Deserialize)]
 struct Answers {
     by_label: BTreeMap<String, i64>,
     floor: Option<i64>,
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 pub(super) struct Guide {
     zh: bool,
     revision: u64,
@@ -135,7 +135,11 @@ impl Guide {
         self.question.clone_from(&model.question);
         self.mode.clone_from(&model.mode);
         self.hints.clear();
-        if model.options.len() >= 2 {
+        if model.options.len() < 2 {
+            return model;
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        if use_ai {
             // Run independent drafts concurrently, preserving member order.
             let mut tasks = Vec::new();
             for note in &notes {
@@ -151,6 +155,11 @@ impl Guide {
                     Err(_) => intake::interpret(note, &model.options, zh, false).await,
                 });
             }
+            return model;
+        }
+        for note in &notes {
+            self.hints
+                .push(intake::interpret(note, &model.options, zh, false).await);
         }
         model
     }
@@ -204,20 +213,20 @@ pub(super) struct Start {
     story: Story,
 }
 
-pub(super) async fn create(State(db): State<Store>, body: Body<Start>) -> Reply {
+pub(super) fn start(input: Start, token: &str, created: u64) -> Api<Event> {
     let Start {
         name,
         people,
         zh,
         story,
-    } = parse(body)?;
+    } = input;
     if !(2..=6).contains(&people) {
         return Err(bad("Choose 2 to 6 participants."));
     }
-    let (owner, token) = member(&name)?;
+    let owner = member(&name, token)?;
     let mut stories = vec![None; people];
     stories[0] = Some(story.checked()?);
-    let event = Event {
+    Ok(Event {
         guided: Some(Guide {
             zh,
             revision: 1,
@@ -240,14 +249,10 @@ pub(super) async fn create(State(db): State<Store>, body: Body<Start>) -> Reply 
         one_time: true,
         total: 0,
         options: vec![],
-        created: SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_millis() as u64,
+        created,
         members: vec![owner],
         result: None,
-    };
-    insert(db, event, token).await
+    })
 }
 
 #[derive(Deserialize)]
@@ -344,111 +349,109 @@ fn rotation_preview(options: &[String], members: &[Member]) -> Option<Value> {
         .then(|| json!({"period":long["period"], "plan":cycle_plan(options, &long)}))
 }
 
-pub(super) async fn change(
-    State(db): State<Store>,
-    Path(id): Path<String>,
-    headers: HeaderMap,
-    body: Body<Change>,
-) -> Reply {
-    let Change { revision, action } = parse(body)?;
-    if let Action::Confirm { values, floor } = action {
-        let ballot = Ballot { values, floor };
-        return db
-            .edit(id, move |event, id| {
-                let index = event.require_member(&headers)?;
-                if current(event, revision)?.hints.is_empty() {
+fn confirm(event: &mut Event, index: usize, revision: u64, ballot: Ballot) -> Api<()> {
+    if current(event, revision)?.hints.is_empty() {
+        return Err(INCOMPLETE);
+    }
+    if !ballot.values.iter().all(|v| matches!(v, -1 | 10 | 50 | 90)) {
+        return Err(bad("Choose a response to every proposal."));
+    }
+    event.submit(index, ballot)?;
+    if event.one_time
+        && let Some(result) = event.result.as_mut()
+        && result["feasible"] == false
+        && result["eligible"].as_u64().unwrap_or(0) >= 2
+        && let Some(preview) = rotation_preview(&event.options, &event.members)
+    {
+        result["rotation_preview"] = preview;
+    }
+    if let Some(result) = event.result.as_mut()
+        && result.get("extended").unwrap_or(result)["feasible"] == false
+        && result.get("rotation_preview").is_none()
+        && let Some(guide) = &event.guided
+    {
+        let notes: Vec<_> = guide
+            .stories
+            .iter()
+            .flatten()
+            .map(|s| s.note.clone())
+            .collect();
+        if let Some(idea) = intake::next_option(&event.options, guide.zh, &notes) {
+            result["next_option"] = json!(idea);
+        }
+    }
+    Ok(())
+}
+
+impl Change {
+    // A prepared change owns its data so the HTTP adapter can apply it to
+    // the latest committed event while the browser applies it immediately.
+    pub(super) async fn prepare(
+        self,
+        snapshot: &Event,
+        index: usize,
+    ) -> Api<impl FnOnce(&mut Event) -> Api<()> + use<>> {
+        let Change { revision, action } = self;
+        let mut guide = current(snapshot, revision)?.clone();
+        let mut changed = None;
+        let mut confirmation = None;
+        let edited = match action {
+            Action::Story(story) => {
+                let story = story.checked()?;
+                if guide.stories[index]
+                    .as_ref()
+                    .is_none_or(|old| old.note != story.note)
+                {
+                    changed = Some(index);
+                }
+                guide.stories[index] = Some(story);
+                None
+            }
+            Action::Model { options, one_time } => {
+                if !guide.complete() {
                     return Err(INCOMPLETE);
                 }
-                if !ballot.values.iter().all(|v| matches!(v, -1 | 10 | 50 | 90)) {
-                    return Err(bad("Choose a response to every proposal."));
-                }
-                event.submit(index, ballot)?;
-                if event.one_time
-                    && let Some(result) = event.result.as_mut()
-                    && result["feasible"] == false
-                    && result["eligible"].as_u64().unwrap_or(0) >= 2
-                    && let Some(preview) = rotation_preview(&event.options, &event.members)
-                {
-                    result["rotation_preview"] = preview;
-                }
-                if let Some(result) = event.result.as_mut()
-                    && result.get("extended").unwrap_or(result)["feasible"] == false
-                    && result.get("rotation_preview").is_none()
-                    && let Some(guide) = &event.guided
-                {
-                    let notes: Vec<_> = guide
-                        .stories
-                        .iter()
-                        .flatten()
-                        .map(|s| s.note.clone())
-                        .collect();
-                    if let Some(idea) = intake::next_option(&event.options, guide.zh, &notes) {
-                        result["next_option"] = json!(idea);
-                    }
-                }
-                Ok(event.view(id, Some(index)))
-            })
-            .await;
-    }
-
-    // Model calls may take time. Keep the committed version available until
-    // every draft is ready, then compare revisions inside the write transaction.
-    let mut snapshot = db.read(&id).await?;
-    let index = snapshot.require_member(&headers)?;
-    current(&snapshot, revision)?;
-    let mut guide = snapshot.guided.take().unwrap();
-    let mut changed = None;
-    let edited = match action {
-        Action::Story(story) => {
-            let story = story.checked()?;
-            if guide.stories[index]
-                .as_ref()
-                .is_none_or(|old| old.note != story.note)
-            {
-                changed = Some(index);
+                Some(editable(options, one_time)?)
             }
-            guide.stories[index] = Some(story);
+            Action::Confirm { values, floor } => {
+                confirmation = Some(Ballot { values, floor });
+                None
+            }
+        };
+        let model = if confirmation.is_none() && guide.complete() {
+            Some(guide.draft(edited, snapshot).await)
+        } else {
             None
-        }
-        Action::Model { options, one_time } => {
-            if !guide.complete() {
-                return Err(INCOMPLETE);
+        };
+        Ok(move |event: &mut Event| {
+            if let Some(ballot) = confirmation {
+                return confirm(event, index, revision, ballot);
             }
-            Some(editable(options, one_time)?)
-        }
-        Action::Confirm { .. } => unreachable!(),
-    };
-    let model = if guide.complete() {
-        Some(guide.draft(edited, &snapshot).await)
-    } else {
-        None
-    };
-    db.edit(id, move |event, id| {
-        current(event, revision)?;
-        // Keep the last shared outcome for comparison, without its proof.
-        if let Some(result) = &event.result {
-            let (feasible, plan) = if let Some(x) = result.get("extended") {
-                (&x["feasible"], json!(cycle_plan(&event.options, x)))
-            } else {
-                (
-                    &result["feasible"],
-                    result["allocations"][0]["items"].clone(),
-                )
-            };
-            guide.previous = Some(json!({"feasible": feasible, "plan": plan}));
-        }
-        if let Some(model) = model {
-            guide.carry_answers(event, &model.options, changed);
-            event.options = model.options;
-            event.one_time = model.one_time;
-        }
-        guide.revision += 1;
-        event.guided = Some(guide);
-        event.result = None;
-        for member in &mut event.members {
-            member.report = None;
-        }
-        Ok(event.view(id, Some(index)))
-    })
-    .await
+            current(event, revision)?;
+            // Keep the last shared outcome for comparison, without its proof.
+            if let Some(result) = &event.result {
+                let (feasible, plan) = if let Some(x) = result.get("extended") {
+                    (&x["feasible"], json!(cycle_plan(&event.options, x)))
+                } else {
+                    (
+                        &result["feasible"],
+                        result["allocations"][0]["items"].clone(),
+                    )
+                };
+                guide.previous = Some(json!({"feasible": feasible, "plan": plan}));
+            }
+            if let Some(model) = model {
+                guide.carry_answers(event, &model.options, changed);
+                event.options = model.options;
+                event.one_time = model.one_time;
+            }
+            guide.revision += 1;
+            event.guided = Some(guide);
+            event.result = None;
+            for member in &mut event.members {
+                member.report = None;
+            }
+            Ok(())
+        })
+    }
 }

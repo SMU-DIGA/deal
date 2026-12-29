@@ -1,19 +1,15 @@
 //! Fictional, editable profiles use the same solvers as private events.
 //! No draft or result here is written to the event database.
+use crate::events::{Api, Error, bad};
 use crate::{Report, resolve};
-use axum::{Json, extract::Path, http::StatusCode};
+use http::StatusCode;
 use serde_json::{Value, json};
 
-type Reply = Result<Json<Value>, (StatusCode, Json<Value>)>;
-
-fn evaluate(kind: &str, edited: Option<Vec<Report>>) -> Reply {
+pub(crate) fn evaluate(kind: &str, edited: Option<Vec<Report>>) -> Api<Value> {
     let examples: Value = serde_json::from_str(include_str!("examples.json")).unwrap();
     let mut ex = examples
         .get(kind)
-        .ok_or((
-            StatusCode::NOT_FOUND,
-            Json(json!({"error":"Example not found."})),
-        ))?
+        .ok_or(Error(StatusCode::NOT_FOUND, "Example not found."))?
         .clone();
     let mut reports: Vec<Report> = serde_json::from_value(ex["reports"].clone()).unwrap();
     let options: Vec<String> = serde_json::from_value(ex["options"].clone()).unwrap();
@@ -33,11 +29,8 @@ fn evaluate(kind: &str, edited: Option<Vec<Report>>) -> Reply {
                     || (kind != "research" && r.floor != 0)
             });
         if invalid {
-            return Err((
-                StatusCode::BAD_REQUEST,
-                Json(
-                    json!({"error":"Check the scores and each person's total before running the example."}),
-                ),
+            return Err(bad(
+                "Check the scores and each person's total before running the example.",
             ));
         }
         for (row, change) in reports.iter_mut().zip(rows) {
@@ -49,23 +42,15 @@ fn evaluate(kind: &str, edited: Option<Vec<Report>>) -> Reply {
     ex["kind"] = json!(kind);
     ex["people"] = json!(reports.len());
     ex["reports"] = json!(reports);
-    Ok(Json(ex))
-}
-
-pub async fn show(Path(kind): Path<String>) -> Reply {
-    evaluate(&kind, None)
-}
-
-pub async fn run(Path(kind): Path<String>, Json(reports): Json<Vec<Report>>) -> Reply {
-    evaluate(&kind, Some(reports))
+    Ok(ex)
 }
 
 #[test]
 fn every_example_runs_and_replays() {
     for kind in ["rent", "goods", "chores", "choice", "research"] {
-        let Json(event) = evaluate(kind, None).unwrap();
+        let event = evaluate(kind, None).unwrap();
         let reports = serde_json::from_value(event["reports"].clone()).unwrap();
-        assert_eq!(evaluate(kind, Some(reports)).unwrap().0, event);
+        assert_eq!(evaluate(kind, Some(reports)).unwrap(), event);
         assert!(
             event["result"]["checks"]
                 .as_array()

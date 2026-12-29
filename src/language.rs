@@ -1,11 +1,24 @@
 //! Optional language assistance. Suggestions are editable drafts. Only the
 //! deterministic solvers can generate allocations and verification results.
 use serde_json::{Value, json};
+#[cfg(not(target_arch = "wasm32"))]
 use std::{env, time::Duration};
+
+// A static site never receives provider credentials or connects to a model.
+#[cfg(target_arch = "wasm32")]
+pub fn available() -> bool {
+    false
+}
+
+#[cfg(target_arch = "wasm32")]
+pub(crate) async fn ask(_: &str, _: &str, _: Value, _: Value) -> Option<Value> {
+    None
+}
 
 const KINDS: [&str; 5] = ["rent", "goods", "chores", "choice", "research"];
 const MAX_RENT: i64 = 1_000_000;
 
+#[cfg(not(target_arch = "wasm32"))]
 fn key() -> Option<String> {
     env::var("OPENAI_API_KEY")
         .ok()
@@ -13,10 +26,12 @@ fn key() -> Option<String> {
         .filter(|k| !k.is_empty())
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub fn available() -> bool {
     key().is_some()
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 /// A failed request, refusal or malformed response always leaves the
 /// participant with local controls. Never forward provider errors to clients.
 pub(crate) async fn ask(name: &str, task: &str, data: Value, fields: Value) -> Option<Value> {
@@ -54,6 +69,7 @@ pub(crate) async fn ask(name: &str, task: &str, data: Value, fields: Value) -> O
     decode(&response)
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn decode(response: &Value) -> Option<Value> {
     if response["status"] != "completed" {
         return None;
@@ -171,6 +187,7 @@ fn validate_report(v: &Value, kind: &str, count: usize, total: i64) -> Option<Va
     Some(json!({"values":values, "floor":floor, "reason":short(&v["reason"],400)?}))
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub async fn explain(
     description: &str,
     kind: &str,
@@ -196,6 +213,7 @@ fn contains_any(text: &str, cues: &[&str]) -> bool {
     cues.iter().any(|cue| text.contains(cue))
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 /// Generate a new problem statement from public evidence only. Never copy
 /// these suggestions into a solved event or change any existing preference.
 pub async fn propose(
@@ -219,6 +237,7 @@ pub async fn propose(
     review_proposals(&answer, options)
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn review_proposals(answer: &Value, previous: &[String]) -> Option<Value> {
     let mut seen: std::collections::HashSet<_> =
         previous.iter().map(|s| s.to_lowercase()).collect();

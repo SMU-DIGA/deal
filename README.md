@@ -1,10 +1,40 @@
 # Deal
 
+[打开 Deal 中文版](https://smu-diga.github.io/deal/?lang=zh) · [Open in English](https://smu-diga.github.io/deal/?lang=en)
+
+打开网页就能用，无需安装或注册。选好人数，写下自己的想法，点「下一步」。2 到 6 人共用一台设备，轮流填写并确认，最后一人确认后就能看到结果。点「我的讨论」可继续上次的讨论。
+
+网页版在当前浏览器里计算和保存。共用这个浏览器的人都能查看回答。分享首页可以让别人独立使用，讨论记录不会随链接同步。首次联网加载并完成缓存后，支持离线缓存的浏览器可以断网使用。也可以在「怎样使用」里下载不含讨论记录的离线网页，用桌面浏览器打开。
+
 Deal helps small groups make decisions. Start with a short thought from each person, review a common list of options and confirm individual preferences. The Rust solver produces a proposal, checks it against the reports and shows its reasoning. A failed check or an infeasible request stays visible.
 
 This local prototype is inspired by [Goldman and Procaccia’s Spliddit](https://procaccia.info/wp-content/uploads/2020/03/spliddit.pdf). Guided discussions support Chinese and English. The manual setup, method library and detailed solver logs are in English.
 
-## Run
+## Browser edition
+
+The [GitHub Pages site](https://smu-diga.github.io/deal/) runs the Rust solver and local drafting rules in WebAssembly. Take turns on one device. Switch participants to review answers or switch to the organizer to delete a discussion. Your notes and scores stay in browser storage. There are no model calls or shared database. The site only requests its static files. Links to external sources open separately.
+
+Anyone with access to the browser profile can read saved answers. Data is unencrypted and accessible to pages on the same origin. Avoid sensitive information. Clearing site data or closing a private session can erase the records. The optional standalone HTML file contains the app only. Its browser storage is separate from the hosted site and support for local file storage varies by browser.
+
+### Build and publish
+
+The Pages workflow builds and deploys the public files on pushes to `main`. The repository's Pages source is GitHub Actions. To reproduce the build locally with stable Rust and Python 3, run
+
+```sh
+rustup target add wasm32-unknown-unknown
+python3 scripts/build_pages.py
+```
+
+Open `target/Deal.html` directly or serve `target/pages/` on localhost. The browser tests need Python Playwright and Chromium. They cover subdirectory navigation, offline creation and reload, participant switching, examples, rent division and deletion.
+
+```sh
+python3 tests/pages_smoke.py
+python3 tests/pages_smoke.py target/Deal.html
+```
+
+## Optional server edition
+
+The rest of this guide covers running a server for separate browsers, invitation links, SQLite storage and optional model assistance. The Pages edition works independently.
 
 Use a current stable Rust toolchain with Cargo. The server embeds the browser assets. SQLite is built with the application.
 

@@ -1,4 +1,6 @@
 import {guidedResult} from './guided-result.js'
+import {href,pages} from './route.js'
+import {currentMember,selectMember} from './local.js'
 
 const $=(q,el=document)=>el.querySelector(q)
 const all=(q,el=document)=>[...el.querySelectorAll(q)]
@@ -22,13 +24,15 @@ export const sharedDevice={
 
 export function guidedUI({main,esc,i,api,eventApi,storeAccess,busy,toast,back,dialog,details,result,failed,hasAI}){
   const requested=new URLSearchParams(location.search).get('lang')
-  let zh=(requested || localStorage.getItem('deal.lang') || navigator.language).startsWith('zh')
+  let zh=(requested || localStorage.getItem('deal.lang') || (pages?'zh':navigator.language)).startsWith('zh')
   const t=(cn,en)=>zh?cn:en
   const responses=()=>[[90,t('喜欢','Prefer')],[50,t('可以','Works')],[10,t('勉强','If needed')],[-1,t('绝对不行','Never')]]
   const button=(id,label)=>`<button id="${id}" type="button" class="plain textlink">${label}</button>`
   const topic=()=>t(['约时间','分家务','需要安静','还说不清'],['Find a time','Split chores','Need quiet','Not sure yet'])
   const starter=(choices=topic())=>`<div class="quick">${choices.map(c=>`<button type="button" data-thought="${esc(c)}">${esc(c)}</button>`).join('')}</div>`
   const privacy=()=>t('提案可能透露原话中的细节，请略去隐私。','Suggestions may reveal details. Leave out sensitive information.')
+  const localPrivacy=()=>t('讨论只保存在当前浏览器里。共用浏览器的人能查看所有回答。','Discussions stay in this browser. Anyone using it can see all answers.')
+  const nextName=e=>t('成员 ','Member ')+(e.joined+1)
   const consent=(enabled=false)=>hasAI()?`<label class="ai-ok"><input type="checkbox" name="ai" ${enabled?'checked':''}>${t('同意使用 AI。全员同意后，陈述、问题、方案和是否达标会发给 OpenAI。','Allow AI drafts. If everyone opts in, notes, questions, options and feasibility go to OpenAI.')}</label>`:''
 
   const warning=()=>t('更新后会重新整理方案，所有人都需要再次确认。','Updating the draft starts a new review for everyone.')
@@ -38,20 +42,22 @@ export function guidedUI({main,esc,i,api,eventApi,storeAccess,busy,toast,back,di
     document.documentElement.lang=t('zh-Hans','en')
     document.body.classList.toggle('focus-home',isHome)
     const lang=t('zh','en')
-    const url='/?lang='+lang
+    const url=href('/?lang='+lang)
     const nav=all('nav a')
     nav.forEach((a,j)=>a.textContent=t(['首页','我的讨论','方法库'],['Home','My events','Methods'])[j])
     nav[0].href=$('.logo').href=url
-    nav[1].href='/events?lang='+lang
+    nav[1].href=href('/events?lang='+lang)
+    nav[1].classList.add('discussions')
     const create=$('#new')
     create.href=url
     create.innerHTML=i('plus',18)+t('新讨论','New discussion')
     $('#help').innerHTML=i('help',17)+t('怎样使用','How it works')
     $('#help').onclick=()=>dialog(`<h2>${t('怎样一起商量','How it works')}</h2><ol class="steps">
-      <li>${t('各说一句自己的难处。可以分开填，也可以两人共用一台设备。','Share one thought each, separately or together on one device.')}</li>
+      <li>${pages?t('选好总人数，轮流在同一台设备上写下各自的想法。','Choose the group size and pass this device around so everyone can share a thought.'):t('各说一句自己的难处。可以分开填，也可以两人共用一台设备。','Share one thought each, separately or together on one device.')}</li>
       <li>${t('我会把想法整理成选项。核对一下，有误就改，没把握的我会再问。','Review the draft options. Correct any mistakes and answer any open questions.')}</li>
       <li>${t('大家确认后，查看方案和依据。有遗漏就再补一句。','See the plan and its reasoning after everyone confirms. Add a detail to try again.')}</li>
-      </ol><p class="smallprint">${privacy()} ${t('内容会保存在本机数据库。使用同一浏览器的人可以看到该浏览器的记录。','Notes stay in the local database. Anyone using the same browser profile can access its saved discussions.')}</p>`)
+      </ol><p class="smallprint">${pages?localPrivacy()+t('换设备不会同步，清除网站数据会删除记录。',' Discussions do not sync across devices. Clearing site data removes them.'):privacy()+' '+t('内容会保存在本机数据库。使用同一浏览器的人可以看到该浏览器的记录。','Notes stay in the local database. Anyone using the same browser profile can access its saved discussions.')}</p>
+      ${pages&&!$('#offline-wasm')?`<a href="./Deal.html" download="Deal.html" class="textlink">${t('下载离线版（不含讨论记录）','Download offline copy without discussions')} ${i('right',16)}</a>`:''}`)
   }
 
   function wireStarters(form){
@@ -69,7 +75,7 @@ export function guidedUI({main,esc,i,api,eventApi,storeAccess,busy,toast,back,di
     navigation(true)
     el.lang=t('zh-Hans','en')
     el.innerHTML=`<h1>${t('一起想个办法。','Find common ground.')}</h1>
-      <p>${t('先说一句哪里不方便，想不清楚也没关系。','A few words about what’s hard are enough.')}</p>
+      <p>${pages?t('2 到 6 人共用一台设备，轮流说说各自的难处。','Take turns on one device. Share what’s hard for each of you.'):t('先说一句哪里不方便，想不清楚也没关系。','A few words about what’s hard are enough.')}</p>
       <form class="composer guided-start">
         <textarea name="description" maxlength="1500" aria-label="${t('哪里不方便？','What feels difficult?')}" placeholder="${t('比如，周三我要接孩子，只能周五见。','I can only meet on Friday.')}">${esc(prev?.get('description'))}</textarea>
         ${starter()}
@@ -79,6 +85,7 @@ export function guidedUI({main,esc,i,api,eventApi,storeAccess,busy,toast,back,di
         </div>
         ${consent(prev?.has('ai'))}
       </form>
+      ${pages?`<small class="local-note">${localPrivacy()}</small>`:''}
       <div class="flex between switch-flow">${button('manual',t('其他方式与示例','Methods and examples'))}${button('lang',t('English','中文'))}</div>`
     const form=$('form',el)
     if(prev)form.elements.people.value=prev.get('people')
@@ -86,7 +93,7 @@ export function guidedUI({main,esc,i,api,eventApi,storeAccess,busy,toast,back,di
     $('#lang').onclick=()=>{
       zh=!zh
       localStorage.setItem('deal.lang',t('zh','en'))
-      history.replaceState({},'',`/?lang=${t('zh','en')}`)
+      history.replaceState({},'',href('/?lang='+t('zh','en')))
       home(el,manual)
     }
     $('#manual').onclick=()=>{
@@ -130,9 +137,10 @@ export function guidedUI({main,esc,i,api,eventApi,storeAccess,busy,toast,back,di
     const ask=editing?t('修改我的想法','Edit my thought'):add?t('还有哪里不合适？','What isn’t working?'):
       clarify?esc(g.question):t('说说你的难处','What feels difficult?')
     const choices=ideas(e)
-    const sharing=together||sharedDevice.partner(e.id)
-    const warningText=sharing?t('共用此浏览器，双方都能查看彼此的回答。','Both of you can see each other’s answers in this browser.'):privacy()
-    const action=together?t('作为第二位加入','Join as the second person'):editing||add?t('重新整理','Update draft'):t('继续','Continue')
+    const sharing=pages||together||sharedDevice.partner(e.id)
+    const warningText=pages?localPrivacy():sharing?t('共用此浏览器，双方都能查看彼此的回答。','Both of you can see each other’s answers in this browser.'):privacy()
+    const join=pages?t('作为'+nextName(e)+'加入','Join as '+nextName(e)):t('作为第二位加入','Join as the second person')
+    const action=together?join:editing||add?t('重新整理','Update draft'):t('继续','Continue')
     return `<form class="panel fields" id="story" data-append="${clarify||add}">
       <h1>${ask}</h1>
       ${clarify&&e.options.length?`<p>${t('已想到','So far')} <b>${esc(e.options[0])}</b></p>`:''}
@@ -164,6 +172,25 @@ export function guidedUI({main,esc,i,api,eventApi,storeAccess,busy,toast,back,di
         <small>${g.mode==='ai'?t('AI 协助整理','AI assisted draft'):g.mode==='edited'?t('成员提出的方案','Options from members'):t('本地整理','Local draft')} · ${t('仅按大家确认的条件计算。','Only confirmed answers are used.')}</small>
         ${e.me.owner?`<button type="button" class="plain danger" id="delete">${i('bin')} ${t('删除讨论','Delete discussion')}</button>`:''}`)}
     </aside>`
+  }
+
+  // Prefer a seat that still needs a note (for example after a refresh
+  // between joining and writing). Only create a new seat when necessary.
+  function nextTurn(e){
+    const collecting=e.guided.stage==='collecting'
+    return e.members.findIndex(m=>collecting?!m.contributed:!m.submitted)
+  }
+
+  function passDevice(e){
+    const collecting=e.guided.stage==='collecting'
+    const next=nextTurn(e)
+    const name=next<0?nextName(e):esc(e.members[next].name)
+    return `<section class="panel fields invite">
+      <h1>${t('轮到'+name+'了',name+'’s turn')}</h1>
+      <p>${collecting?t('请把设备交给下一位。大家都说完后，再一起看方案。','Pass the device to the next person. You’ll see options once everyone has shared.'):t('请把设备交给下一位核对选择。大家都确认后，结果会自动出现。','Pass the device on for review. The result will appear after everyone confirms.')}</p>
+      <button type="button" id="${next<0?'together':'pass'}" class="btn">${i('people')}${collecting?t('开始填写','Share a thought'):t('开始核对','Review my answers')} ${i('right')}</button>
+      ${collecting?`<small>${localPrivacy()}</small>`:button('edit-report',t('改我的选择','Change my answers'))}
+    </section>`
   }
 
   function invite(e){
@@ -292,6 +319,7 @@ export function guidedUI({main,esc,i,api,eventApi,storeAccess,busy,toast,back,di
     if(!e.me&&e.joined>=e.people)return `<div class="panel"><h1>${t('成员已到齐','All places taken')}</h1><p>${t('如果已加入，请用之前的浏览器打开。','If you have joined, return in your original browser.')}</p></div>`
     if(['story','together','feedback'].includes(edit)||!e.me?.note)return storyForm(e,edit)
     if(edit==='model')return editModel(e)
+    if(g.stage==='collecting'&&pages)return passDevice(e)
     if(g.stage==='collecting')return e.joined<e.people?invite(e):`<section class="panel fields">
       <h1>${t('等大家说完','Waiting for the others')}</h1>
       <p>${t('收到所有人的想法后，方案会自动出现。','Options will appear when everyone has shared.')}</p></section>`
@@ -312,6 +340,7 @@ export function guidedUI({main,esc,i,api,eventApi,storeAccess,busy,toast,back,di
           ${button('edit-model',i('edit',16)+t('换个方案','Revise options'))}</div>`
     }
     if(e.me.report&&edit!=='report'){
+      if(pages)return passDevice(e)
       const pass=sharedDevice.partner(e.id)
       return `<div class="panel fields">
         <h1>${pass?t('该对方确认了','Their turn to confirm'):t('已确认','You’ve confirmed')}</h1>
@@ -365,12 +394,13 @@ export function guidedUI({main,esc,i,api,eventApi,storeAccess,busy,toast,back,di
     zh=g.zh
     navigation()
     const together=edit==='together'
-    const shared=sharedDevice.partner(e.id)&&e.me
-    const switching=shared&&!edit
+    const shared=(pages||sharedDevice.partner(e.id))&&e.me
+    const switching=shared&&!edit&&(!pages||e.joined>1)
+    const speaker=pages&&together?nextName(e):esc(e.me?.name)
     main.innerHTML=`<section id="guided" lang="${t('zh-Hans','en')}">
       <div class="topline flex between">
-        ${shared?`<span class="speaker">${esc(e.me.name)} ${switching?button('switch',t('换人','Switch')):''}</span>`:back('/?lang='+t('zh','en'),t('首页','Home'))}
-        <div id="progress">${together?t('第二位','Second person'):e.me?progress(e):''}</div>
+        ${shared?`<span class="speaker">${speaker} ${switching?button('switch',t('换人','Switch')):''}</span>`:back('/?lang='+t('zh','en'),t('首页','Home'))}
+        <div id="progress">${together&&!pages?t('第二位','Second person'):e.me?progress(e):''}</div>
       </div>
       <div id="stale" role="status" hidden></div>
       <div class="discussion">${body(e,edit)}</div>
@@ -388,8 +418,34 @@ export function guidedUI({main,esc,i,api,eventApi,storeAccess,busy,toast,back,di
       sharedDevice.flip(e.id)
       location.reload()
     }
-    on('pass',flip)
-    on('switch',flip)
+    async function changeMember(index){
+      if(sending)return
+      sending=true
+      try{
+        selectMember(e.id,index)
+        event(await eventApi(e.id))
+        scrollTo(0,0)
+      }catch(err){failed(err)}
+      finally{sending=false}
+    }
+    on('pass',pages?()=>changeMember(nextTurn(e)):flip)
+    on('switch',pages?()=>{
+      if(sending)return
+      const active=currentMember(e.id)
+      const collecting=['collecting','clarify'].includes(g.stage)
+      const modal=dialog(`<h2>${t('切换成员','Switch member')}</h2>
+        <p>${localPrivacy()}</p>
+        ${e.members.map((m,j)=>{
+          const state=collecting?(m.contributed?t('已发言','Shared'):t('待发言','Not shared')):(m.submitted?t('已确认','Confirmed'):t('待确认','To review'))
+          return `<button type="button" class="answer-line" data-member="${j}" aria-current="${j===active}">
+            <span>${esc(m.name)}${j===active?t('（当前）',' (current)'):''}</span>
+            <small>${state}</small>${i(j===active?'check':'right',16)}</button>`
+        }).join('')}`)
+      all('[data-member]',modal).forEach(btn=>btn.onclick=()=>{
+        modal.close()
+        if(+btn.dataset.member!==active)changeMember(+btn.dataset.member)
+      })
+    }:flip)
     on('edit-report',()=>switchTo('report'))
     on('edit-model',()=>switchTo('model'))
     on('cancel',()=>switchTo(''))
@@ -404,9 +460,11 @@ export function guidedUI({main,esc,i,api,eventApi,storeAccess,busy,toast,back,di
         <button class="btn red" id="erase">${t('确认删除','Delete discussion')}</button>`)
       $('#erase').onclick=()=>busy($('#erase'),async()=>{
         await eventApi(e.id,'',null,'DELETE')
-        localStorage.removeItem(key+e.id)
-        sharedDevice.clear(e.id)
-        location.href='/'
+        if(!pages){
+          localStorage.removeItem(key+e.id)
+          sharedDevice.clear(e.id)
+        }
+        location.href=href('/')
       })
     })
     if($('#model'))wireOptions(e)
@@ -454,10 +512,12 @@ export function guidedUI({main,esc,i,api,eventApi,storeAccess,busy,toast,back,di
           try {
             const change=read(form,e)
             if(!change)return
-            if(!e.me||together&&e.me.owner){
+            if(!e.me||together&&(pages?e.me.note:e.me.owner)){
               const joined=await eventApi(e.id,'/join',{name:''})
-              if(together)sharedDevice.join(e.id,joined.token)
-              else localStorage.setItem(key+e.id,joined.token)
+              if(!pages){
+                if(together)sharedDevice.join(e.id,joined.token)
+                else localStorage.setItem(key+e.id,joined.token)
+              }
               e=await eventApi(e.id)
             }
             const updated=await submit(e,change)
@@ -470,7 +530,7 @@ export function guidedUI({main,esc,i,api,eventApi,storeAccess,busy,toast,back,di
         },t('整理中…','Working…'))
       }
     }
-    if(!e.me||together)return
+    if(pages||!e.me||together)return
     async function refresh(){
       if(!panel.isConnected)return
       try{

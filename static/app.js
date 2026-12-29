@@ -1,11 +1,13 @@
 import {icon as i,drawing} from './icons.js'
 import {guidedUI,sharedDevice} from './guided.js'
+import {currentPath,href,pages,picnic} from './route.js'
+import {currentMember,localApi,localIds,selectMember} from './local.js'
 
 const $ = (q,el=document) => el.querySelector(q)
 const $$ = (q,el=document) => [...el.querySelectorAll(q)]
 const esc = v => String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const main = $('#main')
-const path = location.pathname
+const path = currentPath()
 let ai = false
 const fmt = n => '$'+n.toLocaleString('en-US')
 const params = new URLSearchParams(location.search)
@@ -43,14 +45,17 @@ const methods = {
 }
 const kinds = Object.keys(methods)
 const key = 'deal.access.'
-const saved = () => Object.keys(localStorage).filter(k=>k.startsWith(key)).map(k=>k.slice(key.length)).filter(k=>/^[a-f0-9-]{36}$/.test(k))
+const saved = () => pages?localIds():Object.keys(localStorage).filter(k=>k.startsWith(key)).map(k=>k.slice(key.length)).filter(k=>/^[a-f0-9-]{36}$/.test(k))
 const access = id => sharedDevice.active(id)||localStorage.getItem(key+id)
 function storeAccess({id,token},name) {
-  localStorage.setItem(key+id,token)
-  if(name?.trim())localStorage.setItem('deal.name', name.trim())
-  location.href='/events/'+id
+  if(!pages){
+    localStorage.setItem(key+id,token)
+    if(name?.trim())localStorage.setItem('deal.name', name.trim())
+  }
+  location.href=href('/events/'+id)
 }
 async function api(url,body,method=body?'POST':'GET',id=null) {
+  if(pages)return localApi(url,body,method,id)
   const headers = {}
   if (body) headers['Content-Type']='application/json'
   if (id && access(id)) headers.Authorization='Bearer '+access(id)
@@ -84,18 +89,24 @@ function help(){
   dialog(`<h2>How Deal works</h2>
     <ol class="steps">
     <li><b>Start with one thought</b><p>Describe what feels difficult. The group can start without a list of options. For rent, goods or tasks you can also choose a template.</p></li>
-    <li><b>Invite your group</b><p>Everyone opens the link in their own browser. In a guided discussion, Deal suggests options after everyone shares. Check the draft together and confirm your own preferences privately.</p></li>
+    <li>${pages?'<b>Pass this device</b><p>Take turns adding your preferences in one browser. Anyone using this browser can see all answers. Discussions do not sync between devices.</p>':'<b>Invite your group</b><p>Everyone opens the link in their own browser. In a guided discussion, Deal suggests options after everyone shares. Check the draft together and confirm your own preferences privately.</p>'}</li>
     <li><b>Check the proposal</b><p>Deal computes a result and checks each claim. Explore the proof and limits. In research mode you can see which rotations failed and compare alternative rules.</p></li></ol>
     <p class="smallprint">${ai?'OpenAI can draft preferences and explain solutions. Only the Rust solver computes and checks them.':'Drafts use local rules. No model is connected.'} Access is saved in this browser.</p>
-    <a href="/examples/rent" class="btn">Try an example ${i('right')}</a>`)
+    <a href="${href('/examples/rent')}" class="btn">Try an example ${i('right')}</a>`)
 }
 $('#help').innerHTML=i('help',17)+'How it works'
 $('#help').onclick=help
 $('#new').innerHTML=i('plus',18)+'New event'
-$$('nav a').find(el=>el.pathname===path||(path.startsWith('/events/')&&el.pathname==='/events'))?.setAttribute('aria-current','page')
+const navLinks=$$('nav a')
+if(pages){
+  for(const link of $$('header a'))link.href=href(link.getAttribute('href'))
+  if(!$('#offline-wasm')&&'serviceWorker' in navigator)
+    navigator.serviceWorker.register('./sw.js').catch(()=>toast('离线缓存不可用，请保持联网。 Offline caching is unavailable.'))
+}
+navLinks.find(el=>el.getAttribute('href')===href(path.startsWith('/events/')?'/events':path))?.setAttribute('aria-current','page')
 
-const link=(href,text)=>`<a class="textlink" href="${href}">${esc(text)} ${i('right',17)}</a>`
-const back=(url='/',text='Home')=>`<a class="back" href="${url}">${i('left',16)} ${text}</a>`
+const link=(route,text)=>`<a class="textlink" href="${href(route)}">${esc(text)} ${i('right',17)}</a>`
+const back=(url='/',text='Home')=>`<a class="back" href="${href(url)}">${i('left',16)} ${text}</a>`
 const source=m=>m.source?`<a class="source" rel="noopener noreferrer" href="${m.source[1]}" target="_blank">${esc(m.source[0])} ${i('diagonal',15)}</a>`:''
 function peopleSelect(n){
   return `<select name="people" aria-label="Group size including you">${[2,3,4,5,6].map(p=>`<option value="${p}" ${p===n?'selected':''}>${p} people</option>`).join('')}</select>`
@@ -106,9 +117,9 @@ function peopleSelect(n){
 const normalize = text => text.toLowerCase().trim().replace(/\s+/g,' ')
 function home(manual=false){
   main.innerHTML=`<section class="hero">
-    <img alt="" src="/picnic.webp" fetchpriority="high" class="picnic">
+    <img alt="" src="${picnic}" fetchpriority="high" class="picnic">
     <div class="hero-copy">${manual?`<h1>Find common ground.</h1>
-    <p>Describe a decision, invite your group, and get a fair<br class="wide"> proposal backed by research.</p>
+    <p>${pages?'Describe a decision and take turns rating the options on this device.':'Describe a decision, invite your group, and get a fair<br class="wide"> proposal backed by research.'}</p>
     <form class="composer">
       <textarea name="description" maxlength="1500" aria-label="What do you need to decide?" placeholder="What do you need to decide together?" required></textarea>
       <div class="flex between"><label class="people">${i('people',19)}${peopleSelect(3)}${i('chevron',15)}</label>
@@ -117,7 +128,7 @@ function home(manual=false){
     <button class="plain textlink switch-flow" id="talk">Start with one thought instead</button>` : ''}</div>
   </section>
   ${manual?`<section><div class="section-head"><h2>Start with a template</h2>${link('/methods','View methods')}</div>
-  <div class="cards">${kinds.map(k=>`<a class="template" href="/new?kind=${k}">${drawing(k)}${i('diagonal',19)}<strong>${methods[k].name}</strong><span>${methods[k].short}</span></a>`).join('')}</div></section>
+  <div class="cards">${kinds.map(k=>`<a class="template" href="${href('/new?kind='+k)}">${drawing(k)}${i('diagonal',19)}<strong>${methods[k].name}</strong><span>${methods[k].short}</span></a>`).join('')}</div></section>
   <div id="recent"></div>${examples()}` : ''}`
   if(!manual)return guided.home($('.hero-copy'),()=>home(true))
   const previous=loadList($('#recent'),true).catch(()=>[])
@@ -143,27 +154,27 @@ function home(manual=false){
 function examples(){
   return `<section><div class="section-head"><h2>Explore examples</h2></div><div class="event-list">${['rent','chores','research','goods','choice'].map((k,n)=>{
     const m=methods[k]
-    return `<a class="row" href="/examples/${k}"><span class="tiny-art ${k}">${drawing(k,36)}</span><strong>${m.example}</strong><span class="muted">${m.name}</span><span class="avatars">${Array.from({length:m.people},(_,j)=>`<b class="a${(n+j)%5}">${['MLS','AJKT','NS','LA','ZNA'][n][j]}</b>`).join('')}</span><span class="textlink">View example ${i('right',16)}</span></a>`
+    return `<a class="row" href="${href('/examples/'+k)}"><span class="tiny-art ${k}">${drawing(k,36)}</span><strong>${m.example}</strong><span class="muted">${m.name}</span><span class="avatars">${Array.from({length:m.people},(_,j)=>`<b class="a${(n+j)%5}">${['MLS','AJKT','NS','LA','ZNA'][n][j]}</b>`).join('')}</span><span class="textlink">View example ${i('right',16)}</span></a>`
    }).join('')}</div></section>`
 }
 function library(){
   main.innerHTML=`${back()}<div class="intro"><h1>Method library</h1><p>Choose a rule your group can agree on before anyone submits a preference. All guarantees depend on the scores people report.</p></div>
   <div class="library">${kinds.map(k=>{
     const m=methods[k]
-    return `<article class="panel" id="${k}">${drawing(k,72)}<div><span class="tag">${m.name}</span><h2>${m.theory}</h2><p>${m.why}</p><p class="muted">${m.limit}</p>${source(m)}<div class="flex controls"><a class="btn small" href="/new?kind=${k}">Use this method</a>${link('/examples/'+k,'Try example')}</div></div></article>`
+    return `<article class="panel" id="${k}">${drawing(k,72)}<div><span class="tag">${m.name}</span><h2>${m.theory}</h2><p>${m.why}</p><p class="muted">${m.limit}</p>${source(m)}<div class="flex controls"><a class="btn small" href="${href('/new?kind='+k)}">Use this method</a>${link('/examples/'+k,'Try example')}</div></div></article>`
   }).join('')}</div><p class="smallprint">Inspired by <a class="source" target="_blank" rel="noopener noreferrer" href="https://procaccia.info/wp-content/uploads/2020/03/spliddit.pdf">Goldman and Procaccia’s Spliddit</a>. These methods have different guarantees. None promises that reporting truthfully is always optimal.</p>`
   if(location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView()
 }
 
-const nameField=()=>`<label>Your name<input name="name" required maxlength="32" autocomplete="given-name" placeholder="First name or nickname" value="${esc(localStorage.getItem('deal.name'))}"></label>`
+const nameField=()=>`<label>Your name<input name="name" required maxlength="32" autocomplete="given-name" placeholder="First name or nickname" value="${pages?'':esc(localStorage.getItem('deal.name'))}"></label>`
 function methodInfo(kind) {
   const m=methods[kind]
   return `<div class="panel tint">${drawing(kind)}<h3>${m.theory}</h3><p>${m.why}</p><p class="smallprint">${m.limit}</p>${link('/methods#'+kind,'Read about the method')}</div>`
 }
 function newEvent(draft={}){
   const kind=Object.hasOwn(methods,draft.kind)?draft.kind:'choice'
-  if(location.pathname!=='/new'){
-    history.pushState({},'','/new')
+  if(currentPath()!=='/new'&&location.protocol!=='file:'){
+    history.pushState({},'',href('/new'))
     $('nav [aria-current]')?.removeAttribute('aria-current')
     window.addEventListener('popstate',()=>location.reload(),{once:true})
   }
@@ -186,8 +197,8 @@ function newEvent(draft={}){
     <div id="money"><label>Monthly rent in dollars<input name="total" type="number" min="1" max="1000000" required placeholder="3600" value="${draft.total||''}"></label></div>
     <div id="options"></div>
     ${nameField()}
-    <p class="smallprint">Anyone with the invitation link can read the event details and join until it fills up. Your scores are visible only to you in the app. Check the group size and options before you create the event.</p>
-    <div class="flex between"><a href="/" class="plain">Cancel</a><button class="btn">Create event ${i('right')}</button></div>
+    <p class="smallprint">${pages?'Take turns entering preferences on this device. Anyone using this browser can see the discussion and scores.':'Anyone with the invitation link can read the event details and join until it fills up. Your scores are visible only to you in the app.'} Check the group size and options before you create the event.</p>
+    <div class="flex between"><a href="${href('/')}" class="plain">Cancel</a><button class="btn">Create event ${i('right')}</button></div>
    </form><aside id="info"></aside></div>`
   const form=$('#create'), fields=form.elements, changed=()=>Array.from($$('[name=option]',form),e=>e.value)
   const once=draft.one_time??(description!==methods.research.draft&&!/rotat|recurring|repeat|take turns|every week|weekly|alternate/i.test(description))
@@ -245,7 +256,7 @@ async function loadList(container, recent=false){
   const rows=await Promise.all(ids.map(async id=>{
     try{return await eventApi(id)}
     catch(e){
-      if(e.status===404){localStorage.removeItem(key+id);sharedDevice.clear(id);return null}
+      if(e.status===404){if(!pages){localStorage.removeItem(key+id);sharedDevice.clear(id)}return null}
       if(e.status===401)return null
       throw e
     }
@@ -253,7 +264,7 @@ async function loadList(container, recent=false){
   let entries=rows.filter(Boolean).sort((a,b)=>b.created-a.created)
   const t=recent?((cn,en)=>en):guided.t
   if(!entries.length){
-    container.innerHTML=recent?'':`<div class="panel empty">${drawing('rent',82)}<h2>${t('还没有讨论','No discussions yet')}</h2><p>${t('在此浏览器创建或加入的讨论会出现在这里。','Discussions you start or join in this browser will appear here.')}</p><a class="btn" href="/?lang=${t('zh','en')}">${i('plus')} ${t('新讨论','New discussion')}</a></div>`
+    container.innerHTML=recent?'':`<div class="panel empty">${drawing('rent',82)}<h2>${t('还没有讨论','No discussions yet')}</h2><p>${t('在此浏览器创建或加入的讨论会出现在这里。','Discussions you start or join in this browser will appear here.')}</p><a class="btn" href="${href('/?lang='+t('zh','en'))}">${i('plus')} ${t('新讨论','New discussion')}</a></div>`
     return []
   }
   const all=entries
@@ -265,7 +276,7 @@ async function loadList(container, recent=false){
     const title=names?Array.from(names).slice(0,60).join('')+(Array.from(names).length>60?'…':''):e.title
     const subtitle=g?new Date(e.created).toLocaleString(t('zh-CN','en-GB'),{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}):methods[e.kind].name
     const status=e.result?t('已有结果','Results ready'):g?.stage==='collecting'?t('等大家发言','Collecting thoughts'):g?.stage==='clarify'?t('需要补充','One more detail'):g?t('待确认','Review answers'):`${e.submitted}/${e.people} ${t('已提交','submitted')}`
-    return `<a href="/events/${e.id}" class="row"><span class="tiny-art ${e.kind}">${drawing(e.kind,36)}</span><strong>${esc(title)}</strong><span class="muted">${esc(subtitle)}</span><span class="status ${e.result?'done':''}">${status}</span><span class="textlink">${t('打开','Open')} ${i('right',16)}</span></a>`
+    return `<a href="${href('/events/'+e.id)}" class="row"><span class="tiny-art ${e.kind}">${drawing(e.kind,36)}</span><strong>${esc(title)}</strong><span class="muted">${esc(subtitle)}</span><span class="status ${e.result?'done':''}">${status}</span><span class="textlink">${t('打开','Open')} ${i('right',16)}</span></a>`
   }).join('')}</div>`
   return all
 }
@@ -298,7 +309,10 @@ function progress(e){
 function sidebar(e){
   const invite=location.origin+'/events/'+e.id
   return `<aside>
-    ${e.joined<e.people?`<div class="panel tint"><h3>Invite your group</h3><p>Share this link with the other ${e.people-e.joined===1?'person':(e.people-e.joined)+' people'}.</p><input readonly aria-label="Invitation link" id="join-url" value="${esc(invite)}"><button class="btn block" id="copy">${i('link')} Copy invite link</button>
+    ${pages?`<div class="panel tint fields">
+      <label>Current participant<select id="active-member">${e.members.map((m,j)=>`<option value="${j}" ${j===currentMember(e.id)?'selected':''}>${esc(m.name)}${j===0?' (organizer)':''}</option>`).join('')}</select></label>
+      <small>Everyone using this browser can switch participants and see saved answers.</small></div>`:
+      e.joined<e.people?`<div class="panel tint"><h3>Invite your group</h3><p>Share this link with the other ${e.people-e.joined===1?'person':(e.people-e.joined)+' people'}.</p><input readonly aria-label="Invitation link" id="join-url" value="${esc(invite)}"><button class="btn block" id="copy">${i('link')} Copy invite link</button>
     ${['localhost','127.0.0.1','[::1]'].includes(location.hostname)?'<small>This local link works on this device. Try another browser or private window to join separately.</small>':''}</div>`:''}
     <div class="panel" id="progress">${progress(e)}</div>
     <div class="extras">${e.result?`<button class="plain" id="print">${i('print')} Print result</button>`:''}
@@ -345,18 +359,26 @@ function wireScores(e,root){
 }
 function preferences(e,edit) {
   const report=e.me.report
+  if(pages&&report&&!edit){
+    const next=e.members.findIndex(m=>!m.submitted)
+    return `<div class="panel fields"><div class="ready">${i('circle',26)}<h2>${esc(e.me.name)}’s scores are in</h2></div>
+      ${next<0?`<form id="local-join" class="fields"><p>Pass this device to the next person.</p>
+        ${nameField()}<button class="btn">Enter my preferences ${i('right')}</button></form>`:
+        `<button class="btn" data-next="${next}">Continue as ${esc(e.members[next].name)} ${i('right')}</button>`}
+      <button class="plain" id="edit">${i('edit')} Edit ${esc(e.me.name)}’s preferences</button></div>`
+  }
   if(report&&!edit)return `<div class="panel fields">
     <div class="ready">${i('circle',26)}<h2>Your preferences are in</h2></div>
     <p>The proposal will appear here automatically when everyone submits. You can edit your scores until then.</p>
     <div>${e.options.map((opt,n)=>`<div class="line between"><span>${esc(opt)}</span><strong>${report.values[n]===-1?'Veto':e.total?fmt(report.values[n]):report.values[n]+'/100'}</strong></div>`).join('')}
     ${e.kind==='research'?`<div class="line between">${e.one_time?'Minimum score':'Minimum average'} <strong>${report.floor}</strong></div>`:''}</div>
     <button class="btn secondary" id="edit">${i('edit')} Edit preferences</button></div>`
-  return `<form class="panel fields" id="preferences"><div class="flex between"><h2>Your preferences</h2><span class="flex muted">${i('lock',15)} Private</span></div>
+  return `<form class="panel fields" id="preferences"><div class="flex between"><h2>${pages?esc(e.me.name)+'’s preferences':'Your preferences'}</h2>${pages?'':`<span class="flex muted">${i('lock',15)} Private</span>`}</div>
   <p>${e.one_time?'Rate each proposal from 0 to 100 and set your lowest acceptable score. A veto rules out a proposal for everyone. This decision will be made once.':methods[e.kind].ask}</p>
   <div class="draft"><label>In your own words <small>Optional</small><textarea maxlength="1500" name="note" rows="2" placeholder="${esc(e.total?e.options[0]+' is worth '+fmt(Math.round(e.total*.55))+' to me.':e.kind==='chores'?'I find '+e.options[0]+' easy.':e.options[0]+' is my first choice.')}"></textarea></label>
   <div class="flex between"><small>${ai?'Sends your note and options to OpenAI.':'Local drafts recognize option names and scores.'}</small><button class="plain textlink" id="fill" type="button">${i('magic')} Draft scores</button></div><div id="draft-reason" role="status"></div></div>
   <div id="inputs">${scores(e,report)}</div>
-  <small>Check the numbers before submitting. Deal only saves the scores and any vetoes or minimums. Other members can see the outcome and checks, which may reveal something about your ratings.</small>
+  <small>Check the numbers before submitting. Deal only saves the scores and any vetoes or minimums. ${pages?'Everyone using this browser can view these scores.':'Other members can see the outcome and checks, which may reveal something about your ratings.'}</small>
   <div class="flex between">${report?'<button class="plain" id="cancel" type="button">Cancel</button>':'<span></span>'}<button class="btn">${report?'Save changes':'Submit preferences'} ${i('check')}</button></div></form>`
 }
 function details(title,inner,open=false){
@@ -391,6 +413,24 @@ function viewEvent(e,edit=false){
   main.innerHTML=`${back('/events','My events')}${intro(e)}<div class="columns"><div>${e.result?result(e):preferences(e,edit)}
     ${e.result?'':`<div class="under">${details(methods[e.kind].theory,`<p>${methods[e.kind].why}</p><p>${methods[e.kind].limit}</p>`)}</div>`}</div>${sidebar(e)}</div>`
   const bind=(id,f)=>{const el=$('#'+id);if(el)el.onclick=f}
+  if(pages){
+    const join=$('#local-join')
+    if(join)join.onsubmit=ev=>{
+      ev.preventDefault()
+      busy(ev.submitter,async()=>{
+        await eventApi(e.id,'/join',{name:join.elements.namedItem('name').value})
+        viewEvent(await eventApi(e.id))
+        scrollTo(0,0)
+      })
+    }
+    const changeMember=index=>{
+      selectMember(e.id,Number(index))
+      location.reload()
+    }
+    $('#active-member').onchange=ev=>changeMember(ev.target.value)
+    const next=$('[data-next]')
+    if(next)next.onclick=()=>changeMember(next.dataset.next)
+  }
   bind('copy',async()=>{
     const input=$('#join-url')
     try {await navigator.clipboard.writeText(input.value);toast('Invitation link copied.')}
@@ -403,7 +443,7 @@ function viewEvent(e,edit=false){
     const box=dialog(`<h2>Delete this event?</h2><p>This permanently deletes the event, its preferences and its result for everyone.</p><div class="flex"><button id="keep" class="btn secondary">Keep event</button><button class="btn red" id="confirm">Delete event</button></div><small id="failure"></small>`)
     $('#keep').onclick=()=>box.close()
     $('#confirm').onclick=()=>busy($('#confirm'),async()=>{
-      try{await eventApi(e.id,'',null,'DELETE');localStorage.removeItem(key+e.id);location.href='/events'}
+      try{await eventApi(e.id,'',null,'DELETE');if(!pages)localStorage.removeItem(key+e.id);location.href=href('/events')}
       catch(err){$('#failure').textContent=err.message}
     })
   })
@@ -440,7 +480,7 @@ function viewEvent(e,edit=false){
       },'Submitting…')
     }
   }
-  if(e.result)return
+  if(pages||e.result)return
   const panel=$('#progress')
   async function check(){
     if(!panel.isConnected)return
@@ -476,7 +516,7 @@ function demo(e,changed=false){
   ${e.kind==='research'?`<div class="variations"><small>More scenarios</small>${link('/examples/research?case=long','A longer rotation')}${link('/examples/research?case=infeasible','Incompatible minimums')}</div>`:''}
   ${changed?'<button class="plain textlink" id="reset">Reset example</button>':''}</div>
   <button id="reuse" class="btn block">${i('plus')} Use this setup</button></aside></div>`
-  if($('#reset'))$('#reset').onclick=()=>location.assign(path)
+  if($('#reset'))$('#reset').onclick=()=>location.assign(href(path))
   $('#reuse').onclick=()=>newEvent(e)
   $('#change').onclick=()=>{
     const modal=dialog(`<h2>Example preferences</h2><p>${methods[e.kind].ask}</p>
@@ -498,10 +538,15 @@ function demo(e,changed=false){
   }
 }
 function failed(err){
-  main.innerHTML=`${back()}<div class="panel empty"><h2>${err.status===404?'We couldn’t find that event':'Something went wrong'}</h2><p>${esc(err.message)}</p><a class="btn" href="/">Back to home</a></div>`
+  main.innerHTML=`${back()}<div class="panel empty"><h2>${err.status===404?'We couldn’t find that event':'Something went wrong'}</h2><p>${esc(err.message)}</p><a class="btn" href="${href('/')}">Back to home</a></div>`
 }
-const guided=guidedUI({main,esc,i,api,eventApi,storeAccess,busy,toast,back,dialog,details,result,failed,hasAI:()=>ai})
+let guided
 async function init(){
+  if(pages){
+    try{localStorage.getItem('deal.lang');sessionStorage.getItem('deal.lang')}
+    catch{throw new Error('请允许本网站使用浏览器存储，然后刷新页面。 Enable browser storage and refresh to continue.')}
+  }
+  guided=guidedUI({main,esc,i,api,eventApi,storeAccess,busy,toast,back,dialog,details,result,failed,hasAI:()=>ai})
   ai=(await api('config')).ai
   if(path==='/')return home(params.get('setup')==='manual')
   if(path==='/new')return newEvent({kind:params.get('kind')})
