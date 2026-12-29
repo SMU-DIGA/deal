@@ -12,7 +12,7 @@ SOURCE = ROOT / 'static'
 OUTPUT = ROOT / 'target/pages'
 TARGET = 'wasm32-unknown-unknown'
 ASSETS = ('app.js', 'app.css', 'pages.css', 'guided.js', 'guided-result.js',
-          'methods.js', 'header.js', 'quick.js', 'voice.js', 'voice.css',
+          'methods.js', 'header.js', 'quick.js', 'answer.js', 'bounds.js', 'voice.js', 'voice.css',
           'icons.js', 'route.js', 'local.js', 'picnic.webp', 'mark.svg')
 
 

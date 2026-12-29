@@ -8,6 +8,12 @@
 
 点「我的讨论」可继续上次的讨论。需要分别核对选项和底线时，可以从「其他方式与示例」进入[逐人确认](https://smu-diga.github.io/deal/?setup=guided&lang=zh)。
 
+每份答案都写明**推荐方案、方案性质、适用范围**。点「复制答案」可以把三部分一起带走。复制的内容包含方案中的名称和分配，省略原始发言、个人评分和讨论链接。找不到可行方案时，会说明已排除哪些可能性，以及还有什么没检查。
+
+例如，[两支乐队共用排练室](https://smu-diga.github.io/deal/?page=examples/research&lang=zh)时，双方轮流用周五，整个周期内的平均分都达标，单独一轮可能低于底线。换一组条件后，可以看到[七轮不够，八轮可行](https://smu-diga.github.io/deal/?page=examples/research&case=long&lang=zh)，或[换任何周期也达不到底线](https://smu-diga.github.io/deal/?page=examples/research&case=infeasible&lang=zh)。
+
+首页的建议只依据本地规则能识别的发言。对于自拟方案，可以核对写成独立整句的总预算、总费用（元）或总时长（分钟）。例如两人分别说「总预算至少 400 元」「总预算不超过 600 元」，方案写「总预算 500 元」，页面会说明上下限和余量。只核对同名、同单位的非负整数，不会从人均金额或复杂条件推算总额。没有核对过的性质会标明未知。
+
 语音识别优先使用本机已有的语言包。若浏览器可能将语音发给语音服务商，网页会先询问，只有点「同意并开始」才会继续。Deal 不保存录音。不支持网页语音输入时，可用系统键盘上的麦克风听写。
 
 网页版在当前浏览器里计算和保存。共用这个浏览器的人都能查看回答。分享首页可以让别人独立使用，讨论记录不会随链接同步。首次联网加载并完成缓存后，支持离线缓存的浏览器可以断网使用。也可以在「怎样使用」里下载不含讨论记录的离线网页，用桌面浏览器打开。
@@ -19,6 +25,8 @@ This project is inspired by [Goldman and Procaccia’s Spliddit](https://procacc
 ## Browser edition
 
 The [GitHub Pages site](https://smu-diga.github.io/deal/) runs the Rust solver and local drafting rules in WebAssembly. Rules cover familiar topics such as weekdays, meals and chores. Edit the notes or propose your own plan if the rules miss what you meant. You can find saved discussions under **My events** and delete a shared decision under **View notes**. Your notes and scores stay in browser storage. There are no OpenAI calls or shared database. Links to external sources open separately.
+
+Every answer includes a proposal or finding, what the evidence supports, and its limits. **Copy answer** includes all three, including any names in the plan. Quick suggestions count recognizable statements. Only scored methods test properties against submitted ratings. For a custom plan, single statements such as “Total duration at most 60 minutes” and “Total duration is 45 minutes” support a local check of the stated limit. The templates require no model service. A missing result says nothing about the state of academic research.
 
 For separate reviews, select **Methods and examples** and [Review individually](https://smu-diga.github.io/deal/?setup=guided&lang=en). In that flow, each person checks their preferences. The solver tests the proposal against the reports and shows the checks. Switch to the organizer to delete a discussion.
 
@@ -42,6 +50,9 @@ python3 -B tests/pages_smoke.py
 python3 -B tests/pages_smoke.py target/Deal.html
 python3 -B tests/ui_smoke.py
 python3 -B tests/ui_smoke.py target/Deal.html
+node tests/bounds.mjs
+python3 -B tests/answer_smoke.py
+python3 -B tests/answer_smoke.py target/Deal.html
 ```
 
 ## Optional server edition

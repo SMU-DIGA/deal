@@ -43,3 +43,11 @@ dialog [data-member][aria-current=true]{background:var(--mint);color:var(--fores
   #quick .voice-toggle{padding-inline:6px}
   #quick .btn{padding-inline:8px}
 }
+#answer-facts{margin:16px 0 22px;border-left:3px solid #a2c9af;padding-left:14px}
+#answer-facts p{font-size:15px;line-height:1.55;margin:0;color:var(--ink)}
+#answer-facts .answer-limit{margin-top:12px;color:#455f52;font-size:14px}
+.shared-result #answer-top+h1{margin:6px 0 18px}
+@media(max-width:670px){
+  #answer-facts{margin:14px 0 18px;padding-left:11px}
+  #answer-facts p{font-size:14px}
+}

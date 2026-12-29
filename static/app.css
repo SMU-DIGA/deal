@@ -311,7 +311,6 @@ dialog>p.smallprint{font-size:13px}
  .allocation{grid-template-columns:1fr 1.4fr}
  .allocation b{grid-column:1/-1;text-align:left}
  .result h2{font-size:24px}
- .example aside{grid-row:1}
  .example .tint{gap:12px}
  .example aside .block{align-self:start}
 }
@@ -415,3 +414,16 @@ dialog>p.smallprint{font-size:13px}
 @media print{
  #guided :is(.personal,.refine,.topline,aside){display:none}
 }
+
+/* The same two explanations accompany every recommendation. */
+.answer-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:36px}
+.answer-heading strong{font-size:14px;color:var(--green)}
+.answer-heading .copy-answer{font-size:13px;color:var(--forest);padding:8px 0;gap:6px}
+.answer-heading .copy-answer:hover{text-decoration:underline;text-underline-offset:4px}
+.answer-property strong,.answer-limit strong{display:block;color:var(--forest);font-size:14px;margin-bottom:2px}
+.answer-limit strong{color:#496157}
+.result>.answer-property,.result>.answer-limit{margin:14px 0;overflow-wrap:anywhere}
+.result .answer-limit{font-size:14px;color:#53655e}
+.result h2{overflow-wrap:anywhere}
+.result:lang(zh)>h2{letter-spacing:0}
+@media print{.copy-answer{display:none}}

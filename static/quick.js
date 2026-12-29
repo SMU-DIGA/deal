@@ -1,6 +1,7 @@
 import {href,picnic} from './route.js'
 import {saveQuick} from './local.js'
 import {wireVoice} from './voice.js'
+import {answerView,quickAnswer} from './answer.js'
 
 // One shared page. Only the group's explicit action below records a decision.
 export function quickUI({main,esc,i,api,eventApi,busy,toast,dialog,guided}){
@@ -86,11 +87,14 @@ export function quickUI({main,esc,i,api,eventApi,busy,toast,dialog,guided}){
     const own=!plan||custom
     const prompt=t('说说你们的方案','Suggest your own plan')
     const edit=t('改一下原话','Edit notes')
+    const describe=value=>answerView(quickAnswer(e.quick,value,own||e.quick.custom,t),t,esc)
+    const answer=describe(own?'':plan)
     shell(`<div class="shared-result" id="${decision?'settled':'proposal'}">
+      <div id="answer-top">${answer.heading}</div>
       ${own?`<h1 class="question">${esc(question||prompt)}</h1>
         <div class="composer"><textarea name="plan" maxlength="1500" aria-label="${prompt}" placeholder="${t('比如，周五下午三点见。','Meet Friday at 3 pm.')}"></textarea></div>`:
-        `<div class="flex caption">${decision?i('circle',20)+t('大家都同意了','Everyone agreed'):t('试试这个办法','How about this?')}</div>
-        <h1>${esc(plan)}</h1>`}
+        `<h1>${esc(plan)}</h1>`}
+      <div id="answer-facts">${answer.body}</div>
       ${decision?`<div class="flex"><a class="btn" href="${href('/')}">${i('plus',17)} ${t('新讨论','New discussion')}</a>
           <button class="plain textlink" id="edit-notes">${t('重新商量','Revisit')}</button></div>`:
         `<div class="flex">
@@ -119,7 +123,14 @@ export function quickUI({main,esc,i,api,eventApi,busy,toast,dialog,guided}){
       },t('删除中…','Deleting…'))
     }
     if(decision)return
-    if(own)wireVoice($('.composer'),t(true,false))
+    if(own){
+      wireVoice($('.composer'),t(true,false))
+      $('[name=plan]').oninput=ev=>{
+        const next=describe(ev.target.value.trim())
+        $('#answer-top').innerHTML=next.heading
+        $('#answer-facts').innerHTML=next.body
+      }
+    }
     if(plan)$('#custom-plan').onclick=()=>event(e,!custom)
     const next=$('#next-option')
     if(next)next.onclick=()=>busy(next,async()=>{
@@ -134,7 +145,7 @@ export function quickUI({main,esc,i,api,eventApi,busy,toast,dialog,guided}){
         return
       }
       busy($('#agree'),async()=>{
-        event(await saveQuick({...e.quick,decision:chosen},e))
+        event(await saveQuick({...e.quick,decision:chosen,custom:own},e))
       },t('保存中…','Saving…'))
     }
   }

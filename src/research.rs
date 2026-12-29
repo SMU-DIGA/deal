@@ -147,6 +147,7 @@ pub fn solve(options: &[String], reports: &[Report], one_time: bool) -> Value {
     if allowed.is_empty() {
         return json!({
             "title": "Every option has a veto", "feasible": false, "method": method,
+            "eligible": 0, "checked": 0,
             "summary": "Add an option nobody vetoes. Lowering minimum scores alone cannot help.",
             "allocations": [], "sources": [],
             "checks": [{"label": "An option clears all vetoes", "passed": false, "detail": "No option remains for even one round."}],
@@ -346,6 +347,8 @@ mod tests {
     fn never_relax_vetoes_even_if_no_candidate_survives() {
         let out = run(&[report(&[100, -1], 0), report(&[-1, 100], 0)]);
         assert_eq!(out["feasible"], false);
+        assert_eq!(out["eligible"], 0);
+        assert_eq!(out["checked"], 0);
         assert_eq!(out["allocations"], json!([]));
     }
 

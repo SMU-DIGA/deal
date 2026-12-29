@@ -4,6 +4,7 @@ import {wireVoice} from './voice.js'
 import {icon as i,drawing} from './icons.js'
 import {guidedUI,sharedDevice} from './guided.js'
 import {quickUI} from './quick.js'
+import {allocationDetail,answerView,solverAnswer} from './answer.js'
 import {currentPath,href,pages,picnic} from './route.js'
 import {currentMember,localApi,localIds,selectMember} from './local.js'
 
@@ -59,6 +60,19 @@ function dialog(content){
   modal.showModal()
   return modal
 }
+main.addEventListener('click',async ev=>{
+  const button=ev.target.closest('.copy-answer')
+  if(!button)return
+  const answer=button.dataset.answer
+  try{
+    await navigator.clipboard.writeText(answer)
+    toast(t('已复制答案和适用范围','Answer and limits copied'))
+  }catch{
+    const label=t('请手动复制答案','Copy the answer manually')
+    const modal=dialog(`<h2>${label}</h2><textarea aria-label="${label}" readonly rows="10">${esc(answer)}</textarea>`)
+    $('textarea',modal).select()
+  }
+})
 if(pages&&!$('#offline-wasm')&&'serviceWorker' in navigator)
   navigator.serviceWorker.register('./sw.js').catch(()=>toast('离线缓存不可用，请保持联网。 Offline caching is unavailable.'))
 
@@ -361,21 +375,40 @@ function experiments(rows){
   return rows.map(row=>`<div class="trial"><strong>${esc(row.label)}</strong><p>${esc(row.detail)}</p></div>`).join('')
 }
 const limits=r=>`<ul>${r.limits.map(l=>`<li>${esc(l)}</li>`).join('')}</ul>`
-function result(e){
+function ruleComparison(d){
+  const f=d.facts
+  let sample=''
+  if(f){
+    const observation=f.contested&&f.comparisons?
+      t(`在 ${f.comparisons} 次比较中，按最低余量选方案时，有 ${f.gains[1]} 次改报让改报者按原来的评分获益。`,
+        `In ${f.comparisons} comparisons, ${f.gains[1]} changes improved the outcome for the person changing their report under the maximum minimum margin rule.`):
+      t('可行选项太少，无法比较不同报分策略。','Too few feasible choices were available to compare reporting strategies.')
+    sample=`<p>${esc(observation)} ${t('这项实验只测试了部分单次选择，无法证明诚实打分一定最有利。','This sample of single choices cannot establish that honest reporting is always best.')}</p>`
+  }
+  return details(t('改变评分能让自己获益吗？','Can changing a rating help?'),sample+
+    `<h3>${esc(d.title)}</h3><p>${esc(d.summary)}</p>${experiments(d.experiments)}<p>${esc(d.proof)}</p>${limits(d)}`)
+}
+function result(e,raw=false){
   const r=e.result,d=r.design,x=r.extended
   const ok=verified(r)
   const finding=x||r
+  const answer=!raw&&solverAnswer(e,t)
+  const view=answer&&answerView(answer,t,esc)
+  const divided=['rent','goods','chores'].includes(e.kind)
+  const title=divided?methods[e.kind].name:answer?.plan
+  const showAllocation=raw||!answer||divided||!ok
   return `<section class="panel result">
-    <span class="tag ${ok?'':'amber'}">${i(ok?'circle':'warn',16)}${x?.feasible?t('找到更长的轮换方案','Longer cycle found'):ok?t('方案已达标','Proposal ready'):t('仍有分歧','Needs discussion')}</span>
-    <h2>${esc(finding.title)}</h2><p>${esc(finding.summary)}</p>
-    ${x?`<div class="extension">${details('Check the result for any cycle length',experiments(x.experiments)+`<p>${esc(x.proof)}</p>`+limits(x)+source(methods.research),true)}</div>`:`<div class="outcome">${r.allocations.map(a=>`<div class="allocation"><strong>${esc(a.name)}</strong><span>${a.items.length?a.items.map(esc).join(e.kind==='research'?' → ':' · '):'—'}</span><b>${esc(a.detail)}</b></div>`).join('')}</div>
-    <div class="subtle">${esc(r.method)}</div>`}
+    ${view?`${view.heading}<h2>${esc(title)}</h2>`:
+      `<h2>${esc(finding.title)}</h2><p>${esc(finding.summary)}</p>`}
+    ${showAllocation&&!x&&r.allocations.length?`<div class="outcome">${r.allocations.map(a=>`<div class="allocation"><strong>${esc(a.name)}</strong><span>${a.items.length?a.items.map(esc).join(e.kind==='research'?' → ':' · '):'—'}</span><b>${esc(allocationDetail(e.kind,a,t))}</b></div>`).join('')}</div>`:''}
+    ${view?view.body:`<div class="subtle">${esc(r.method)}</div>`}
+    ${x?`<div class="extension">${details(t('任意轮数的核验依据（英文）','Check the result for any cycle length'),experiments(x.experiments)+`<p>${esc(x.proof)}</p>`+limits(x)+source(methods.research),raw)}</div>`:''}
     ${r.explanation?`<div class="draft"><strong>AI explanation</strong><p>${esc(r.explanation)}</p><small>Only the checks below are verified by the solver.</small></div>`:ai&&e.id?`<div class="draft"><button class="plain textlink" id="explain">${i('magic')} Explain with AI</button><p class="smallprint">Sends the event description, options and outcome, including names in allocations, to OpenAI. Everyone in this event can see the explanation.</p></div>`:''}
     ${ai&&e.id&&d?`<div class="draft"><button class="plain textlink" id="propose">${i('magic')} Suggest new proposals</button><p class="smallprint">Send the question, tested options and public findings to OpenAI. Review fresh alternatives in a new event. The group would rate them again.</p></div>`:''}
-    ${details(x?'Why seven rounds were not enough':t('公平性核验','Fairness checks'),r.checks.map(c=>`<div class="check ${c.passed?'':'failed'}">${i(c.passed?'circle':'warn',20)}<div><strong>${esc(c.label)}</strong><p>${esc(c.detail)}</p></div></div>`).join(''),!x)}
-    ${r.experiments?details(e.one_time?'Search over proposals':'Search by number of rounds',experiments(r.experiments)):''}
-    ${details(x?'Proof for one to seven rounds':t('证明与假设','Proof and assumptions'),`<p>${esc(r.proof)}</p>${limits(r)}${r.sources.map(s=>source({source:[s.title,s.url]})).join('')}`)}
-    ${d?details('Research · Compare decision rules',`<h3>${esc(d.title)}</h3><p>${esc(d.summary)}</p>${experiments(d.experiments)}<p>${esc(d.proof)}</p>${limits(d)}`):''}
+    ${details(x?t('为什么七轮不够（英文）','Why seven rounds were not enough'):t('逐项核验（英文）','Fairness checks'),r.checks.map(c=>`<div class="check ${c.passed?'':'failed'}">${i(c.passed?'circle':'warn',20)}<div><strong>${esc(c.label)}</strong><p>${esc(c.detail)}</p></div></div>`).join(''),!x&&t(false,true))}
+    ${r.experiments?details(e.one_time?t('逐项比较（英文）','Search over proposals'):t('按轮数比较（英文）','Search by number of rounds'),experiments(r.experiments)):''}
+    ${details(x?t('一至七轮的证明（英文）','Proof for one to seven rounds'):t('证明与假设（英文）','Proof and assumptions'),`<p>${esc(r.proof)}</p>${limits(r)}${r.sources.map(s=>source({source:[s.title,s.url]})).join('')}`)}
+    ${d?ruleComparison(d):''}
   </section>`
 }
 let polling
@@ -487,6 +520,12 @@ async function examplePage(kind){
 }
 function demo(e,changed=false){
   guided.navigation('example')
+  const names=methods[e.kind].exampleOptions
+  if(names){
+    const localized=new Map(e.options.map((o,j)=>[o,names[j]]))
+    const allocations=e.result.allocations.map(a=>({...a,items:a.items.map(o=>localized.get(o)??o)}))
+    e={...e,options:names,result:{...e.result,allocations}}
+  }
   main.innerHTML=`${back()}${intro(e,true)}<div class="columns example"><div>${result(e)}</div><aside><div class="panel tint fields">
   <h3>${t('换一组评分试试','Try different ratings')}</h3><p>${t('示例使用虚构数据。修改评分，看看结果会怎样变化。','These are fictional preferences. Change them to see how the proposal responds.')}</p>
   <button id="change" class="btn secondary">${i('edit')} ${t('修改示例','Edit example')}</button>
@@ -508,7 +547,7 @@ function demo(e,changed=false){
         const rows=$$('.scores',form).map((el,j)=>({...readScores(el),name:e.reports[j].name}))
         try{
           const updated=await api('examples/'+e.kind,rows)
-          modal.close();demo(updated,true);toast('Proposal recalculated.')
+          modal.close();demo(updated,true);toast(t('已重新计算','Proposal recalculated.'))
         }catch(err){$('#failure').textContent=err.message}
       })
     }

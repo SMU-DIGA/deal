@@ -164,6 +164,10 @@ pub fn investigate(options: &[String], reports: &[Report]) -> Value {
     json!({
         "title": "Can a different rule resist manipulation?",
         "summary": format!("{result} This experiment compares one-time choices and leaves the event result unchanged."),
+        "facts": {
+            "probes": probes, "comparisons": e.comparisons, "contested": e.contested,
+            "gains": e.gains
+        },
         "experiments": experiments,
         "proof": format!("We ran {probes} probes per rule. Each rule compares all options meeting every minimum and veto. A margin is a rating minus its minimum. The product rule adds one to each margin before multiplying. Ties favor the higher total, then the first listed option. A Pareto improvement would preserve feasibility, never reduce any objective and strictly raise the total. So every selected option is Pareto efficient under the reported ratings."),
         "limits": [
@@ -211,6 +215,10 @@ mod tests {
         let options = ["aaa".into(), "bbb".into()];
         let vetoes = [report(&[100, -1], 0), report(&[-1, 100], 0)];
         let result = investigate(&options, &vetoes);
+        assert_eq!(
+            result["facts"],
+            json!({"probes":10,"comparisons":0,"contested":false,"gains":[0,0,0]})
+        );
         assert!(
             result["summary"]
                 .as_str()
@@ -228,6 +236,9 @@ mod tests {
         assert_eq!(e.violations, [0; 3]);
         let options = ["private one".into(), "private two".into()];
         let appendix = investigate(&options, &reports);
+        assert_eq!(appendix["facts"]["contested"], true);
+        assert_eq!(appendix["facts"]["comparisons"], 40);
+        assert_eq!(appendix["facts"]["gains"], json!(e.gains));
         let public = appendix.to_string();
         assert!(!public.contains("private") && !public.contains("hidden voter"));
         assert_eq!(appendix["experiments"][3]["detail"], counterexample());

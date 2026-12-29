@@ -136,12 +136,19 @@ fn rent(options: &[String], total: i64, reports: &[Report]) -> Value {
         .unwrap();
     let (exact, target, nonnegative) = prices(reports, &assignment, budget);
     let payable = round_cents(&exact);
-    let within = |p: &[i128], tolerance: i128| {
-        reports.iter().zip(&assignment).all(|(r, &a)| {
+    let balanced = exact.iter().sum::<i128>() == budget && payable.iter().sum::<i128>() == budget;
+    // Compare each other room at its own price. Staying put gives zero gain.
+    let max_gain = |p: &[i128]| {
+        let mut gain = 0;
+        for (r, &a) in reports.iter().zip(&assignment) {
             let net = |room: usize| i128::from(r.values[room]) * DOLLAR - p[room];
-            (0..n).all(|b| net(a) + tolerance >= net(b))
-        })
+            for b in 0..n {
+                gain = gain.max(net(b) - net(a));
+            }
+        }
+        gain
     };
+    let payable_gain = max_gain(&payable);
     let minimum = reports
         .iter()
         .zip(&assignment)
@@ -182,10 +189,15 @@ fn rent(options: &[String], total: i64, reports: &[Report]) -> Value {
         "summary": summary,
         "method": "Maximin envy-free rent division",
         "allocations": allocations,
+        "facts": {
+            "comparisons": n * (n - 1), "balanced": balanced,
+            "credits": !nonnegative, "rounded": payable != exact,
+            "max_gain_cents": payable_gain / CENT
+        },
         "checks": [
-            check("Total rent", exact.iter().sum::<i128>() == budget && payable.iter().sum::<i128>() == budget,
+            check("Total rent", balanced,
                 format!("Exact shares and payments both sum to ${total}.")),
-            check("Envy-free at exact prices", within(&exact, 0) && within(&payable, CENT),
+            check("Envy-free at exact prices", max_gain(&exact) == 0 && payable_gain <= CENT,
                 format!("Checked all {} possible room changes at both exact and payable prices.", n * (n - 1))),
             check("Highest minimum net value", minimum == target && (!nonnegative || exact.iter().all(|&p| p >= 0)),
                 if nonnegative { "The lowest net value reaches its upper bound among envy-free splits with nonnegative rents." }
@@ -206,7 +218,10 @@ fn choice(options: &[String], reports: &[Report]) -> Value {
         .collect();
     let best = *scores.iter().max().unwrap();
     let winner = scores.iter().position(|s| *s == best).unwrap();
+    // Ties include the winner. Only release the difference in total scores,
+    // since disclosing the winning minimum can identify an individual rating.
     let ties = scores.iter().filter(|&&s| s == best).count();
+    let total_gap = scores.iter().map(|s| s.1).max().unwrap() - best.1;
     let efficient = !(0..options.len()).any(|other| {
         reports.iter().all(|r| r.values[other] >= r.values[winner])
             && reports.iter().any(|r| r.values[other] > r.values[winner])
@@ -227,6 +242,7 @@ fn choice(options: &[String], reports: &[Report]) -> Value {
         "method": "Maximin with total score as a tiebreaker",
         "allocations": [{"name": "Everyone", "items": [options[winner]],
             "detail": if ties == 1 { "Recommended choice".to_string() } else { format!("First of {ties} tied options") }}],
+        "facts": {"ties": ties, "total_gap": total_gap, "pareto": efficient},
         "checks": [
             check("Highest minimum rating", scores.iter().all(|s| s.0 <= scores[winner].0),
                 format!("Checked all {} options against the lowest rating for the selected option.", options.len())),
@@ -348,6 +364,10 @@ fn divide(options: &[String], reports: &[Report], chores: bool) -> Value {
     json!({
         "title": title, "summary": summary, "method": method,
         "allocations": allocations,
+        "facts": {
+            "comparisons": n * (n - 1), "envy": envy,
+            "ef1_violations": violations, "orders": sequences.len()
+        },
         "checks": [
             check("Complete allocation", complete, format!("Each of the {m} entries is assigned exactly once.")),
             check("Balanced counts", balanced, "The numbers assigned to any two people differ by at most one."),
@@ -393,6 +413,11 @@ mod tests {
     fn rent_restricts_to_nonnegative_prices_whenever_feasible() {
         let reports = profile(&[[3000, 0, 0], [0, 3000, 0], [1500, 1500, 0]]);
         let result = run("rent", 3000, &reports);
+        assert_eq!(
+            result["facts"],
+            json!({"comparisons":6, "balanced":true, "credits":false,
+                   "rounded":false, "max_gain_cents":0})
+        );
         let a = &result["allocations"];
         assert_eq!(a[0]["detail"], "Pay $1500");
         assert_eq!(a[1]["detail"], "Pay $1500");
@@ -403,6 +428,7 @@ mod tests {
     fn rent_explicitly_labels_unavoidable_credits() {
         let reports = profile(&[[10, 0, 0, 0], [10, 0, 0, 0], [0, 10, 0, 0], [0, 10, 0, 0]]);
         let result = run("rent", 10, &reports);
+        assert_eq!(result["facts"]["credits"], true);
         assert!(
             result["summary"]
                 .as_str()
@@ -426,6 +452,13 @@ mod tests {
         assert_eq!(a[1]["detail"], "Pay $0.67 (exact share $0 + 2/3 dollar)");
         assert_eq!(a[2]["detail"], "Pay $0.66 (exact share $0 + 2/3 dollar)");
         assert!(result["limits"][0].as_str().unwrap().contains("one cent"));
+        assert_eq!(result["facts"]["rounded"], true);
+        assert_eq!(result["facts"]["max_gain_cents"], 0);
+        // The same shares in another room order move the cent to a different
+        // person. A potential gain now exists at the actual payable prices.
+        let other = profile(&[[2, 0, 1], [2, 0, 1], [1, 1, 1]]);
+        let result = run("rent", 3, &other);
+        assert_eq!(result["facts"]["max_gain_cents"], 1);
         assert_eq!(round_cents(&[-100, -100, 500]), [-99, -99, 498]);
     }
 
@@ -489,6 +522,31 @@ mod tests {
             result["allocations"][0]["detail"],
             "First of 2 tied options"
         );
+        assert_eq!(result["facts"]["ties"], 2);
+        assert_eq!(result["facts"]["total_gap"], 0);
+    }
+
+    #[test]
+    fn choice_reports_the_cost_of_prioritizing_the_minimum() {
+        let reports = profile(&[[100, 60], [40, 60]]);
+        let result = run("choice", 0, &reports);
+        assert_eq!(result["allocations"][0]["items"][0], "Option 1");
+        assert_eq!(
+            result["facts"],
+            json!({"ties":1, "total_gap":20, "pareto":true})
+        );
+    }
+
+    #[test]
+    fn passing_ef1_can_leave_envy_in_one_direction() {
+        let reports = profile(&[[10; 3]; 2]);
+        for kind in ["goods", "chores"] {
+            let result = run(kind, 0, &reports);
+            assert_eq!(
+                result["facts"],
+                json!({"comparisons":2, "envy":1, "ef1_violations":0, "orders":2})
+            );
+        }
     }
 
     #[test]
@@ -497,6 +555,7 @@ mod tests {
         for (kind, first) in [("goods", "Option 0"), ("chores", "Option 1")] {
             let result = run(kind, 0, &reports);
             assert_eq!(result["allocations"][0]["items"][0], first);
+            assert_eq!(result["facts"]["envy"], 0);
             assert!(result["summary"].as_str().unwrap().contains("is envy-free"));
         }
     }
