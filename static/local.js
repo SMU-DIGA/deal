@@ -49,8 +49,11 @@ function save(key,record){
 }
 
 // A shared decision has no individual seats, reports or verification result.
-export function saveQuick(quick,previous){
+export function saveQuick(quick,previous,temporary=previous?.temporary){
   const id=previous?.id||crypto.randomUUID()
+  // A temporary conversation lives only in this page. Even the list and URL
+  // must not receive a title, an identifier, or the participants' words.
+  if(temporary)return {id,quick,people:quick.notes.length,temporary:true}
   const key=prefix+id
   function update(){
     if(previous&&JSON.parse(localStorage.getItem(key))?.revision!==previous.revision)

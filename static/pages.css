@@ -51,3 +51,27 @@ dialog [data-member][aria-current=true]{background:var(--mint);color:var(--fores
   #answer-facts{margin:14px 0 18px;padding-left:11px}
   #answer-facts p{font-size:14px}
 }
+
+/* Keep the conversation and its editable interpretation on the same screen. */
+.shared .private-choice{display:flex;align-items:center;gap:8px;cursor:pointer;max-width:520px;font-size:14px;color:var(--forest);margin:12px 0 0;min-height:34px}
+.shared .private-choice input{margin:0;flex-shrink:0;width:17px;height:17px}
+.shared .private-choice+.local-note{margin-top:0}
+#understood:empty,#follow-up:empty{display:none}
+#understood,#follow-up{margin:0 0 12px;font-size:14px;line-height:1.55;color:#43594c}
+#follow-up{border-bottom:1px solid var(--edge)}
+#follow-up label{color:var(--green)}
+#follow-up .plain{font-size:13px;min-height:36px;white-space:nowrap}
+.understanding{font-size:14px;text-align:left;background:var(--tint);color:var(--forest);padding:12px 14px;border-radius:12px;overflow-wrap:anywhere;margin-bottom:10px}
+.understanding-title{font-weight:630}
+.candidates{margin-top:4px;color:#406051}
+.understanding-row{display:flex;gap:12px;align-items:baseline;text-align:left;width:100%;padding:6px 0;line-height:1.5;overflow-wrap:anywhere}
+.understanding-row b{font-size:13px;flex-shrink:0;color:#476254}
+.understanding-row span{min-width:0}
+button.understanding-row:hover span{text-decoration:underline;text-underline-offset:3px}
+.understanding-tools{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#52675a;font-size:12px}
+.understanding-tools .textlink{font-size:13px;flex-shrink:0;min-height:34px}
+@media(max-width:670px){
+  .understanding{padding:10px 12px}
+  #quick .understanding-tools .textlink{min-height:32px}
+  .shared .private-choice{font-size:13px}
+}

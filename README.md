@@ -4,6 +4,10 @@
 
 打开网页就能用，无需安装或注册。首页每人一栏，点「语音输入」各说一句，也可以由一个人帮大家记。超过两人就点「加一人」，最多六人。
 
+两栏都空着时，点第一个麦克风，一口气说「第一位只能周五，第二位周三最好，周五也可以」。转写结束后，网页按照“第一位”和“第二位”分栏，保留可修改的文字。它不会根据声音猜测身份。
+
+「我的理解」会在本机列出选项，区分只能选、不能选、偏好、可接受和态度不明。点复述中的某一行可回到对应原话修改。如果网页听不出选项，可以补一句「滑雪还是游泳」。也可以点「指定选项」换成自己想比较的 2 至 6 项。补充选项不会代替任何人表态。
+
 点「看看建议」。比如，一人说「只能周五」，另一人说「周三最好，周五也可以」，网页会建议周五。大家口头同意后，点一次「都同意」，左上角的 **Deal?** 就会变成 **Deal!**。这一步记录共同决定，没有单独投票。建议不合适时，可以修改原话或说出自己的方案。
 
 点「我的讨论」可继续上次的讨论。需要分别核对选项和底线时，可以从「其他方式与示例」进入[逐人确认](https://smu-diga.github.io/deal/?setup=guided&lang=zh)。
@@ -14,7 +18,9 @@
 
 首页的建议只依据本地规则能识别的发言。对于自拟方案，可以核对写成独立整句的总预算、总费用（元）或总时长（分钟）。例如两人分别说「总预算至少 400 元」「总预算不超过 600 元」，方案写「总预算 500 元」，页面会说明上下限和余量。只核对同名、同单位的非负整数，不会从人均金额或复杂条件推算总额。没有核对过的性质会标明未知。
 
-语音识别优先使用本机已有的语言包。若浏览器可能将语音发给语音服务商，网页会先询问，只有点「同意并开始」才会继续。Deal 不保存录音。不支持网页语音输入时，可用系统键盘上的麦克风听写。
+**涉及敏感内容时，请先勾选「临时讨论」或[从这里直接进入临时模式](https://smu-diga.github.io/deal/?private=1&lang=zh)。** 该次快捷讨论只保留在当前网页的内存中，不写入讨论历史。刷新或离开页面后清空。网页只允许浏览器确认可在本机处理的语音识别。若不支持本机识别，可直接输入文字。系统键盘听写可能联网，主动复制的内容仍会进入剪贴板。
+
+普通模式也优先使用本机识别。支持语音包的浏览器可能提示「启用本机语音」，需要用户主动点击，可能联网下载。启用本身不会打开麦克风。点「同意本次在线识别」才允许浏览器将本次语音发给语音服务商处理。Deal 不保存录音。不同设备支持的语言和识别效果可能不同。
 
 网页版在当前浏览器里计算和保存。共用这个浏览器的人都能查看回答。分享首页可以让别人独立使用，讨论记录不会随链接同步。首次联网加载并完成缓存后，支持离线缓存的浏览器可以断网使用。也可以在「怎样使用」里下载不含讨论记录的离线网页，用桌面浏览器打开。
 
@@ -24,13 +30,15 @@ This project is inspired by [Goldman and Procaccia’s Spliddit](https://procacc
 
 ## Browser edition
 
-The [GitHub Pages site](https://smu-diga.github.io/deal/) runs the Rust solver and local drafting rules in WebAssembly. Rules cover familiar topics such as weekdays, meals and chores. Edit the notes or propose your own plan if the rules miss what you meant. You can find saved discussions under **My events** and delete a shared decision under **View notes**. Your notes and scores stay in browser storage. There are no OpenAI calls or shared database. Links to external sources open separately.
+The [GitHub Pages site](https://smu-diga.github.io/deal/) runs the Rust solver and local drafting rules in WebAssembly. The editable preview shows candidates and individual constraints. When options are missing, answer with a short list such as “skiing or swimming.” Suggestions and previews use the same rules. Conditional statements can remain unresolved. You can find saved discussions under **My events** and delete a shared decision under **Summary and notes**. There are no OpenAI calls or shared database. Links to external sources open separately.
 
 Every answer includes a proposal or finding, what the evidence supports, and its limits. **Copy answer** includes all three, including any names in the plan. Quick suggestions count recognizable statements. Only scored methods test properties against submitted ratings. For a custom plan, single statements such as “Total duration at most 60 minutes” and “Total duration is 45 minutes” support a local check of the stated limit. The templates require no model service. A missing result says nothing about the state of academic research.
 
 For separate reviews, select **Methods and examples** and [Review individually](https://smu-diga.github.io/deal/?setup=guided&lang=en). In that flow, each person checks their preferences. The solver tests the proposal against the reports and shows the checks. Switch to the organizer to delete a discussion.
 
-Tap **Voice input** to dictate, then stop and review the text before you submit. Deal uses [browser speech recognition](https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition) when available. It prefers an installed on-device language pack. If on-device recognition cannot be confirmed, you must opt in before the browser can use a speech service that may process audio online. Deal does not keep recordings. Keyboard dictation is an alternative on unsupported browsers.
+Tap **Voice input** and review the transcript. With both fields empty, one speaker can use “Person one … person two …” in the first microphone to fill both. Deal uses [browser speech recognition](https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition) when available. An optional [language pack](https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition/install_static) may need a download. Online speech requires explicit permission for each recording. Deal does not keep recordings.
+
+Select **Temporary** before sharing sensitive information. The quick discussion stays in page memory and clears on navigation or reload. The page will only start speech recognition when on-device processing is confirmed. Type if that route is unavailable. Keyboard dictation may use its own online service. Anything copied explicitly stays on the clipboard.
 
 Anyone with access to the browser profile can read saved answers. Data is unencrypted and accessible to pages on the same origin. Avoid sensitive information. Clearing site data or closing a private session can erase the records. The optional standalone HTML file contains the app only. Its browser storage is separate from the hosted site and support for local file storage varies by browser.
 
@@ -53,6 +61,10 @@ python3 -B tests/ui_smoke.py target/Deal.html
 node tests/bounds.mjs
 python3 -B tests/answer_smoke.py
 python3 -B tests/answer_smoke.py target/Deal.html
+python3 -B tests/conversation_smoke.py
+python3 -B tests/conversation_smoke.py target/Deal.html
+python3 -B tests/private_voice_smoke.py
+python3 -B tests/private_voice_smoke.py target/Deal.html
 ```
 
 ## Optional server edition

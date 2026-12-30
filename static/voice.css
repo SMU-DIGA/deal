@@ -2,7 +2,7 @@
   display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;
   flex:1;min-width:0;gap:8px;
 }
-.voice-toggle,.voice-allow,.voice-cancel{
+.voice-toggle,.voice-install,.voice-allow,.voice-cancel{
   display:inline-flex;align-items:center;justify-content:center;
   min-height:40px;border-radius:10px;font-size:14px;font-weight:570;gap:6px;
 }
@@ -19,11 +19,14 @@
   gap:5px 12px;font-size:13px;line-height:1.55;color:#445e51;
 }
 .voice-message{flex:1 1 160px;overflow-wrap:anywhere}
-.voice-allow{background:var(--green);color:white;padding:0 12px}
-.voice-allow:hover{background:var(--forest)}
+.voice-install,.voice-allow{padding:5px 11px;line-height:1.35}
+.voice-install{background:var(--green);color:white}
+.voice-install:hover{background:var(--forest)}
+.voice-allow{color:var(--forest);background:#fff;border:1px solid #b1cdbd}
+.voice-allow:hover{background:var(--mint)}
 .voice-cancel{padding:0 5px;color:var(--green)}
-.voice-feedback:has(.voice-allow:not([hidden])){background:var(--tint);padding:11px 12px;border-radius:10px}
-.voice-feedback:has(.voice-allow:not([hidden])) .voice-message{flex-basis:100%}
+.voice-feedback:has(:is(.voice-install,.voice-allow):not([hidden])){background:var(--tint);padding:11px 12px;border-radius:10px}
+.voice-feedback:has(:is(.voice-install,.voice-allow):not([hidden])) .voice-message{flex-basis:100%}
 .composer .voice-field{margin-bottom:7px}
 .option:has(.voice-feedback:not([hidden])){align-items:start}
 @media(max-width:670px){

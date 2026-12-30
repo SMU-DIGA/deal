@@ -24,16 +24,19 @@ function attach(field,t,zh){
   wrap.innerHTML=`<button type="button" class="voice-toggle"></button>
     <div class="voice-feedback" hidden>
       <span class="voice-message" role="status"></span>
-      <button type="button" class="voice-allow" hidden>${t('同意并开始','Allow and start')}</button>
+      <button type="button" class="voice-install" hidden>${t('启用本机语音','Enable on-device speech')}</button>
+      <button type="button" class="voice-allow" hidden>${t('同意本次在线识别','Allow online speech once')}</button>
       <button type="button" class="voice-cancel" hidden>${t('取消','Cancel')}</button>
     </div>`
   wrap.prepend(element)
   const toggle=wrap.querySelector('.voice-toggle')
   const feedback=wrap.querySelector('.voice-feedback')
   const message=wrap.querySelector('.voice-message')
+  const install=wrap.querySelector('.voice-install')
   const allow=wrap.querySelector('.voice-allow')
   const cancel=wrap.querySelector('.voice-cancel')
-  const keyboard=t('可用键盘上的麦克风听写。','Try the microphone on your keyboard.')
+  const privateMode=()=>!!field.closest('[data-private]')
+  const keyboard=t('可以直接打字。键盘听写可能联网。','You can type. Dictation on your keyboard may use an online service.')
   const noSpeech=t('没听清，请再试一次。','No speech detected. Try again. ')
   const unavailable=t('语音识别暂时不可用。','Speech recognition is unavailable. ')
   function display(text='',state=''){
@@ -46,7 +49,9 @@ function attach(field,t,zh){
     toggle.disabled=!!state&&!listening
     feedback.hidden=!text
     message.textContent=text
-    allow.hidden=state!=='consent'
+    install.hidden=state!=='downloadable'
+    allow.hidden=privateMode()||!['consent','downloadable'].includes(state)
+    cancel.textContent=state==='installing'?t('关闭提示','Dismiss'):t('取消','Cancel')
     cancel.hidden=!state
   }
   display()
@@ -69,7 +74,7 @@ function attach(field,t,zh){
     const after=selection?original.slice(field.selectionEnd):''
     const session={field,value:original,finish,stop:stopListening,cancel}
     active=session
-    let engine,timer,clipped=false,received=false
+    let engine,timer,clipped=false,received=false,started=false
     const current=()=>active===session&&field.isConnected
     const observer=new MutationObserver(()=>{if(!field.isConnected)finish()})
     observer.observe(document.body,{subtree:true,childList:true})
@@ -79,8 +84,8 @@ function attach(field,t,zh){
       active=null
       observer.disconnect()
       clearTimeout(timer)
-      allow.onclick=cancel.onclick=null
-      if(engine){
+      install.onclick=allow.onclick=cancel.onclick=null
+      if(started){
         engine.onstart=engine.onresult=engine.onerror=engine.onend=null
         try{engine.abort()}catch{/* Already stopped. */}
       }
@@ -94,7 +99,11 @@ function attach(field,t,zh){
     function complete(){
       if(!current())return
       if(!received)return fallback(amount?t('请逐位说出金额，如三六零零。','Say the amount digit by digit. '):noSpeech)
-      if(shortNote&&!clipped)return finish()
+      if(shortNote&&!clipped){
+        finish()
+        if(!original)field.dispatchEvent(new Event('dictated',{bubbles:true}))
+        return
+      }
       finish(clipped?t('已达字数上限，请核对内容。','Character limit reached. Review the text.'):
         t('已转为文字，请核对后再继续。','Review the text before continuing.'))
     }
@@ -115,12 +124,40 @@ function attach(field,t,zh){
       toggle.focus()
     }
     const lang=zh?'zh-CN':'en-US'
+    const options={langs:[lang],processLocally:true}
+    const onlineNotice=t('在线识别可能把本次语音发给浏览器的语音服务商。Deal 不保存录音。',
+      'Online recognition may send this audio to your browser’s speech service. Deal does not keep recordings.')
+    function choices(reason,canInstall=false){
+      if(!current())return
+      if(privateMode()&&!canInstall)return fallback(reason)
+      display(reason+(privateMode()?keyboard:onlineNotice),canInstall?'downloadable':'consent')
+      allow.onclick=privateMode()?null:()=>start(false)
+      if(canInstall)install.onclick=async()=>{
+        // install() needs a user gesture. The browser owns the download,
+        // so dismissing feedback cannot cancel a download already in progress.
+        install.onclick=allow.onclick=null
+        display(t('正在启用语音包，麦克风未开启。关闭提示不会停止下载。',
+          'Setting up speech. The microphone is off. Dismissing this leaves the download running.'),'installing')
+        try{
+          if(await Recognition.install(options)){
+            if(!current())return
+            finish(t('语音包已就绪。再点语音输入，在本机识别。','Speech pack ready. Tap Voice input again to dictate on this device.'))
+            toggle.focus()
+            return
+          }
+        }catch{/* Keep the microphone off if the browser blocks installation. */}
+        choices(t('语音包未启用。','Speech pack setup failed. '))
+      }
+    }
     function start(local){
       if(!current())return
-      display(t('正在打开麦克风…','Starting microphone…'),'listening')
+      if(!local&&privateMode())return fallback(unavailable)
+      install.onclick=allow.onclick=null
+      display(local?t('正在打开麦克风，本机识别…','Starting on-device speech…'):
+        t('正在打开麦克风，已允许本次在线识别…','Starting with online speech allowed for this turn…'),'listening')
       engine.onstart=()=>{
         if(current()&&!toggle.disabled)display(local?
-          t('正在本机识别，请说话。','Listening on this device…'):t('正在听，请说话。','Listening…'),'listening')
+          t('正在本机识别，请说话。','Listening on this device…'):t('本次已允许在线识别，请说话。','Listening with online speech allowed…'),'listening')
       }
       engine.onresult=event=>{
         if(!current())return
@@ -149,6 +186,7 @@ function attach(field,t,zh){
       engine.onerror=event=>{
         const reason={
           'not-allowed':t('请在浏览器设置中允许使用麦克风。','Allow microphone access in your browser settings. '),
+          'service-not-allowed':t('浏览器不允许使用该语音服务。','The browser blocked this speech service. '),
           'audio-capture':t('无法使用麦克风，请检查设备。','Check that a microphone is available. '),
           'network':t('无法连接语音服务。','Could not reach the speech service. '),
           'no-speech':noSpeech,
@@ -158,6 +196,7 @@ function attach(field,t,zh){
       }
       engine.onend=complete
       timer=setTimeout(stopListening,60000)
+      started=true
       try{engine.start()}catch{fallback(unavailable)}
     }
 
@@ -171,18 +210,22 @@ function attach(field,t,zh){
     if('processLocally' in engine&&Recognition.available){
       display(t('正在检查本机语音支持…','Checking on-device speech support…'),'checking')
       try{
-        const status=await Recognition.available({langs:[lang],processLocally:true})
+        const status=await Recognition.available(options)
         if(!current())return
         if(status==='available'){
           engine.processLocally=true
-          if(engine.processLocally)return start(true)
+          if(engine.processLocally===true)return start(true)
+        }
+        if(status==='downloadable'&&typeof Recognition.install==='function'){
+          return choices(t('启用本机语音时，浏览器可能需要下载中文语音包。下载不会打开麦克风。',
+            'Enabling on-device speech may download an English pack. The microphone stays off during setup. '),true)
+        }
+        if(status==='downloading'){
+          return finish(t('本机语音包正在下载。请稍后再点语音输入。','Speech pack download in progress. Try Voice input later. ')+keyboard)
         }
       }catch{/* A blocked or unsupported check still requires consent below. */}
     }
-    if(!current())return
-    display(t('浏览器可能会把这段语音发送给语音服务商处理。Deal 不保存录音。',
-      'Your browser may send audio to its speech service. Deal does not store recordings.'),'consent')
-    allow.onclick=()=>start(false)
+    choices(t('暂时无法确认本机识别可用。','On-device speech could not be verified. '))
   }
 }
 

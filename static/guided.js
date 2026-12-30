@@ -53,14 +53,15 @@ export function guidedUI({main,esc,i,api,eventApi,storeAccess,busy,toast,back,di
     const simple=quick||!!e?.quick||(pages&&['events','methods'].includes(view))
     renderHeader(view,t,i,e,edit)
     $('#help').onclick=()=>dialog(`<h2>${t('怎样一起商量','How it works')}</h2><ol class="steps">
-      ${simple?`<li>${t('每人一栏，点语音输入说一句。也可以由一个人帮大家记。','Use one field per person. Tap Voice input or have one person take notes.')}</li>
-      <li>${t('点「看看建议」。如果不合适，改一下原话，或直接说出你们的方案。','See the suggestion. Edit the notes or suggest your own plan if it doesn’t fit.')}</li>
+      ${simple?`<li>${t('每人一栏。两栏都空着时，可以点第一个麦克风说“第一位只能周五，第二位周三最好，周五也可以”。','Use one field each. With both fields empty, try “Person one can only do Friday, person two prefers Wednesday but Friday works” into the first microphone.')}</li>
+      <li>${t('看「我的理解」里的选项和限制。点一行可以改原话。若选项不明确，再说一句，比如“滑雪还是游泳”。点「看看建议」。','Read the options and constraints under My reading. Tap a row to edit the transcript. If prompted for choices, try “skiing or swimming.” Then tap See suggestion.')}</li>
       <li>${t('大家口头同意后，任意一人点一次「都同意」，Deal? 就会变成 Deal!','Once everyone agrees, tap “We all agree” once to turn Deal? into Deal!')}</li>`:
       `<li>${pages?t('选好总人数，轮流在同一台设备上写下各自的想法。','Choose the group size and pass this device around so everyone can share a thought.'):t('各说一句自己的难处。可以分开填，也可以两人共用一台设备。','Share one thought each, separately or together on one device.')}</li>
       <li>${t('我会把想法整理成选项。核对一下，有误就改，没把握的我会再问。','Review the draft options. Correct any mistakes and answer any open questions.')}</li>
       <li>${t('大家确认后，查看方案和依据。有遗漏就再补一句。','See the plan and its reasoning after everyone confirms. Add a detail to try again.')}</li>`}
       </ol>
-      <p>${t('点麦克风说出想法，核对文字后再提交。设备不能本地识别时，浏览器可能需要在线处理语音，会先询问你。','Tap the microphone to dictate. Review the text before submitting. If local recognition is unavailable, you’ll be asked before the browser can use its online service.')}</p>
+      <p>${t('语音优先在本机识别。若浏览器提示需要语音包，可自行启用。在线识别需要逐次授权，可能把语音发给服务商。Deal 不保存录音。','Speech uses on-device recognition when available. You can enable a language pack if offered. Online recognition requires permission each time and may send audio to a service. Deal does not keep recordings.')}</p>
+      ${simple?`<p>${t('内容敏感时，开口前勾选「临时讨论」。网页只允许本机识别，离开或刷新页面即清空讨论。键盘听写由系统处理，可能联网。','For sensitive topics, choose Temporary before speaking. The page only permits local recognition and clears the discussion when you leave or reload. Keyboard dictation may use an online service.')}</p>`:''}
       <p>${simple?t('建议由本机规则生成。点「都同意」会记录共同决定，不会逐人投票。','Suggestions use local rules. “We all agree” records a shared decision without individual votes.'):t('Deal? 表示还在商量。大家确认后，方案符合所有人填报的条件，问号就会变成感叹号。','Deal? means the discussion is open. When everyone has confirmed and the proposal passes the checks, it becomes Deal!')}</p>
       <p class="smallprint">${pages?localPrivacy()+t('换设备不会同步，清除网站数据会删除记录。',' Discussions do not sync across devices. Clearing site data removes them.'):privacy()+' '+t('内容会保存在本机数据库。使用同一浏览器的人可以看到该浏览器的记录。','Notes stay in the local database. Anyone using the same browser profile can access its saved discussions.')}</p>
       ${pages&&!$('#offline-wasm')?`<a href="./Deal.html" download="Deal.html" class="textlink">${t('下载离线版（不含讨论记录）','Download offline copy without discussions')} ${i('right',16)}</a>`:''}`)

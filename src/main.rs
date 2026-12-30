@@ -79,6 +79,11 @@ fn app(connection: rusqlite::Connection) -> Router {
             include_bytes!("../static/local.js"),
         ),
         (
+            "/conversation.js",
+            "text/javascript",
+            include_bytes!("../static/conversation.js"),
+        ),
+        (
             "/answer.js",
             "text/javascript",
             include_bytes!("../static/answer.js"),

@@ -167,6 +167,11 @@ const FOODS: &[Label] = &[
     ("汉堡", "Burgers"),
     ("面条", "Noodles"),
 ];
+const CHORES: &str =
+    "家务|洗碗|拖地|扫地|倒垃圾|洗衣|chores|housework|dishes|laundry|vacuuming|cleaning";
+const QUIET: &str = "安静|噪音|太吵|吵闹|quiet|noise|noisy|loud";
+const MEALS: &str = "晚饭|晚餐|一起吃饭|做饭|做菜|外卖|dinner|cook|cooking|takeout";
+const MEETINGS: &str = "开会|会议|时间|约见|meeting|meet|schedule|time";
 
 fn normalize(s: &str) -> String {
     let mut text = s
@@ -271,6 +276,39 @@ fn explicit_list(notes: &[String]) -> Vec<String> {
     options
 }
 
+// The answer to “what options?” defines candidates, never a participant's
+// preference. Reject the whole list on ambiguity instead of truncating it.
+#[cfg(any(target_arch = "wasm32", test))]
+pub(crate) fn clarification_options(text: &str) -> Option<Vec<String>> {
+    if text.chars().count() > 400 {
+        return None;
+    }
+    let text = text
+        .trim()
+        .trim_end_matches(['。', '.', '?', '？', '！', '!']);
+    let mut list = listed(text).unwrap_or(text).trim();
+    for prefix in ["选项是", "方案是", "选项有", "方案有"] {
+        if let Some(rest) = list.strip_prefix(prefix) {
+            list = rest;
+            break;
+        }
+    }
+    let list = list
+        .replace("，还是", "、")
+        .replace("，或者", "、")
+        .replace("还是", "、")
+        .replace("或者", "、")
+        .replace(" or ", "、")
+        .replace(" OR ", "、");
+    let mut options = vec![];
+    for option in list.split([',', '，', '、', '/', '|', '；', ';', '\n']) {
+        if !add(&mut options, option) {
+            return None;
+        }
+    }
+    (options.len() >= 2).then_some(options)
+}
+
 fn frequency(text: &str) -> Option<bool> {
     if any(
         text,
@@ -285,6 +323,50 @@ fn frequency(text: &str) -> Option<bool> {
     } else {
         None
     }
+}
+
+#[cfg(any(target_arch = "wasm32", test))]
+pub(crate) fn problem_context(
+    notes: &[String],
+    options: &[String],
+    clarified: bool,
+) -> (&'static str, Option<bool>) {
+    let text = normalize(&notes.join("\n"));
+    let topic = if options.is_empty() {
+        if any(&text, MEETINGS) {
+            "time"
+        } else {
+            "unknown"
+        }
+    } else if options.iter().all(|s| time::exact(&normalize(s)).is_some()) {
+        "time"
+    } else if options.iter().all(|s| in_group(&normalize(s), FOODS)) {
+        "meal"
+    } else if options.iter().all(|s| in_group(&normalize(s), PLACES)) {
+        "place"
+    } else if clarified || !explicit_list(notes).is_empty() {
+        "choice"
+    } else if any(&text, CHORES) {
+        "chores"
+    } else if any(&text, QUIET) {
+        "quiet"
+    } else if any(&text, MEALS) {
+        "meal"
+    } else {
+        "choice"
+    };
+    // A default in the scoring model is not evidence of what the group said.
+    let mut stated = notes.iter().filter_map(|s| {
+        let note = normalize(s);
+        if note.contains(['?', '？']) || any(&note, "不确定|也许|如果|要是|might|maybe|not sure|if")
+        {
+            None
+        } else {
+            frequency(&note)
+        }
+    });
+    let frequency = stated.next().filter(|v| stated.all(|other| *v == other));
+    (topic, frequency)
 }
 
 pub(crate) fn local_model(notes: &[String], zh: bool) -> Model {
@@ -321,10 +403,7 @@ pub(crate) fn local_model(notes: &[String], zh: bool) -> Model {
                 "除了这几个地点，还有哪儿方便？",
                 "Is there another place that would be easy to get to?",
             );
-        } else if any(
-            &text,
-            "家务|洗碗|拖地|扫地|倒垃圾|洗衣|chores|housework|dishes|laundry|vacuuming|cleaning",
-        ) {
+        } else if any(&text, CHORES) {
             options = vec![
                 say(
                     zh,
@@ -350,7 +429,7 @@ pub(crate) fn local_model(notes: &[String], zh: bool) -> Model {
                 "有没有一件家务，你完全做不了？",
                 "Is there one chore you absolutely cannot do?",
             );
-        } else if any(&text, "安静|噪音|太吵|吵闹|quiet|noise|noisy|loud") {
+        } else if any(&text, QUIET) {
             options = vec![
                 say(zh, "晚上 10 点后保持安静", "Keep quiet after 10 pm").into(),
                 say(zh, "在公共区域用耳机", "Use headphones in shared spaces").into(),
@@ -368,10 +447,7 @@ pub(crate) fn local_model(notes: &[String], zh: bool) -> Model {
             );
         } else if !foods.is_empty() {
             options = foods;
-        } else if any(
-            &text,
-            "晚饭|晚餐|一起吃饭|做饭|做菜|外卖|dinner|cook|cooking|takeout",
-        ) {
+        } else if any(&text, MEALS) {
             options = vec![
                 say(
                     zh,
@@ -432,7 +508,7 @@ pub(crate) fn local_model(notes: &[String], zh: bool) -> Model {
             )
         };
     } else if options.is_empty() {
-        question = if any(&text, "开会|会议|时间|约见|meeting|meet|schedule|time") {
+        question = if any(&text, MEETINGS) {
             say(
                 zh,
                 "哪一天或哪个时段对你比较方便？",
@@ -712,22 +788,40 @@ fn exclusive(clause: &str, accepted: bool) -> bool {
         })
 }
 
-// Speech recognition may omit the comma in “周三不行只能周五”.
+// Dictation can omit the pause in “周三不行只能周五” and “周三最好周五也可以”.
+// Split the latter only if both halves independently express a preference.
 fn spoken_clauses(clause: &str) -> impl Iterator<Item = &str> {
     let split = ["只能", "只接受", "只有"]
         .iter()
         .filter_map(|cue| clause.find(cue))
         .filter(|&i| attitude(&clause[..i]) == Some(-1))
         .min()
+        .or_else(|| {
+            let i = clause.match_indices('周').nth(1)?.0;
+            let (before, after) = clause.split_at(i);
+            (["最好", "不行", "有空", "没空", "方便", "可以", "也行"]
+                .iter()
+                .any(|s| before.trim_end().ends_with(s))
+                && attitude(after).is_some()
+                && !any(before, "可能|也许|不确定|不一定|说不清"))
+            .then_some(i)
+        })
         .unwrap_or(clause.len());
     let (a, b) = clause.split_at(split);
     [a, b].into_iter().filter(|s| !s.is_empty())
 }
 
 pub(crate) fn local_hints(note: &str, options: &[String], zh: bool) -> Hints {
+    local_interpretation(note, options, zh).0
+}
+
+// The second vector records which scores came from a restriction such as
+// “only Friday”. An explicit refusal takes priority over an inferred one.
+pub(crate) fn local_interpretation(note: &str, options: &[String], zh: bool) -> (Hints, Vec<bool>) {
     let names: Vec<_> = options.iter().map(|s| normalize(s)).collect();
     let calendar: Vec<_> = names.iter().map(|s| time::exact(s)).collect();
     let mut signals = vec![vec![]; names.len()];
+    let mut restrictions = vec![vec![]; names.len()];
     let mut floors = vec![];
     let note = normalize(note)
         .replace("但是", ",")
@@ -736,7 +830,13 @@ pub(crate) fn local_hints(note: &str, options: &[String], zh: bool) -> Hints {
         .replace(" but ", ",")
         .replace(" however ", ",");
     for sentence in note.split_inclusive(['。', '.', '\n', '；', ';', '!', '！', '?', '？']) {
-        if sentence.ends_with(['?', '？']) || listed(sentence).is_some() {
+        if sentence.ends_with(['?', '？'])
+            || listed(sentence).is_some()
+            || any(
+                sentence,
+                "如果|要是|假如|除非|前提|只要|取决于|if|unless|provided that|as long as|depends on",
+            )
+        {
             continue;
         }
         let sentence = sentence.trim_end_matches(['。', '.', '\n', '；', ';', '!', '！']);
@@ -802,7 +902,7 @@ pub(crate) fn local_hints(note: &str, options: &[String], zh: bool) -> Hints {
                 {
                     for (i, name) in names.iter().enumerate() {
                         if in_group(name, group) {
-                            signals[i].push(if i == *id { 50 } else { -1 });
+                            restrictions[i].push(if i == *id { 50 } else { -1 });
                         }
                     }
                     continue;
@@ -815,9 +915,9 @@ pub(crate) fn local_hints(note: &str, options: &[String], zh: bool) -> Hints {
                 for (i, candidate) in calendar.iter().enumerate() {
                     if let Some(slot) = candidate {
                         if slots.contains(slot) {
-                            signals[i].push(50);
+                            restrictions[i].push(50);
                         } else if slots.iter().all(|s| s.disjoint(slot)) {
-                            signals[i].push(-1);
+                            restrictions[i].push(-1);
                         }
                     }
                 }
@@ -855,7 +955,15 @@ pub(crate) fn local_hints(note: &str, options: &[String], zh: bool) -> Hints {
             None
         }
     };
-    let values: Vec<_> = signals.into_iter().map(unique).collect();
+    let (values, from_only): (Vec<_>, Vec<_>) = signals
+        .into_iter()
+        .zip(restrictions)
+        .map(|(mut direct, inferred)| {
+            let via_only = !inferred.is_empty() && !direct.contains(&-1);
+            direct.extend(inferred);
+            (unique(direct), via_only)
+        })
+        .unzip();
     let question = if let Some(i) = values.iter().position(Option::is_none) {
         if zh {
             format!("“{}”对你来说可以吗？", options[i])
@@ -877,12 +985,15 @@ pub(crate) fn local_hints(note: &str, options: &[String], zh: bool) -> Hints {
         )
         .into()
     };
-    Hints {
-        values,
-        floor: unique(floors),
-        question,
-        mode: "local".into(),
-    }
+    (
+        Hints {
+            values,
+            floor: unique(floors),
+            question,
+            mode: "local".into(),
+        },
+        from_only,
+    )
 }
 
 #[cfg(test)]
