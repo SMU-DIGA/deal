@@ -4,6 +4,8 @@ mod api_tests;
 mod design;
 mod events;
 mod examples;
+#[cfg(any(target_arch = "wasm32", test))]
+mod framing;
 mod intake;
 mod language;
 mod lottery;

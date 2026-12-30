@@ -1,5 +1,14 @@
 import {checkBounds} from './bounds.js'
 import {wireVoice} from './voice.js'
+import {describeOpen} from './open.js'
+
+// A single account may already include multiple points of view. Keep it as
+// one source. Never use the empty second field as a statement of support.
+export function draftNotes(values){
+  const notes=values.map(s=>s.trim())
+  if(notes.length===2&&notes[0]&&!notes[1])notes.pop()
+  return notes
+}
 
 // Only split an explicitly labelled pair, after dictation ends. A reference
 // to a third person or text in the second box leaves the transcript intact.
@@ -32,6 +41,7 @@ function interpretation(row,t){
 }
 
 export function describeModel(draft,notes,t,esc,editable=false){
+  if(draft.frame)return describeOpen(draft.frame,t,esc,editable)
   const model=draft.model
   if(!model)return ''
   const limits=checkBounds(notes,'',t(true,false))
@@ -88,7 +98,7 @@ export function conversation({form,t,esc,api,read,initial}){
   function preview(skipQuestion=false){
     const revision=++generation
     clearTimeout(timer)
-    const notes=read().map(s=>s.trim())
+    const notes=draftNotes(read())
     if(notes.includes('')){
       box.replaceChildren()
       if(!clarification()&&!follow.contains(document.activeElement))follow.replaceChildren()
@@ -105,7 +115,10 @@ export function conversation({form,t,esc,api,read,initial}){
         if(description&&field()&&!clarification()&&!follow.contains(document.activeElement))follow.replaceChildren()
         if(field())box.querySelector('#set-options')?.remove()
       }catch(err){
-        if(form.isConnected&&generation===revision)box.textContent=err.message
+        if(!form.isConnected||generation!==revision)return
+        // A lone preference is ordinary while people are still speaking.
+        box.textContent=notes.length===1&&!clarification()?'':err.message
+        if(!clarification()&&!follow.contains(document.activeElement))follow.replaceChildren()
       }
     },220)
   }

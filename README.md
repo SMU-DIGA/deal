@@ -2,7 +2,11 @@
 
 [打开 Deal 中文版](https://smu-diga.github.io/deal/?lang=zh) · [Open in English](https://smu-diga.github.io/deal/?lang=en)
 
-打开网页就能用，无需安装或注册。首页每人一栏，点「语音输入」各说一句，也可以由一个人帮大家记。超过两人就点「加一人」，最多六人。
+打开网页就能用，无需安装或注册。点第一个「语音输入」就能把双方的难处一起讲完，也可以每人一栏，最多六人。
+
+[试试产品发布的例子](https://smu-diga.github.io/deal/?example=release&private=1&lang=zh)。只说「团队想赶紧发布产品，工程师担心质量和返工」，第二栏留空。页面会标出目标和顾虑。点「看看建议」，先商量怎样验证核心流程。还可以说一句「支付流程没测通就不能发」，把这个条件写进方案。点「都同意这一步」只记录对验证办法的约定，正式发布仍需另议。
+
+还没想好选项时，先讲目标、顾虑或必须满足的条件。网页按原话分句，用本机规则和模板提出下一步。比如「总部催得急，仓库还没到货」这类描述会保留原话，请大家补充怎样才算有进展。规则可能漏掉转折或误读语气。点摘要中的一行就能改原话。一段转述只记作一条发言，系统不会据此推断双方已经同意。
 
 两栏都空着时，点第一个麦克风，一口气说「第一位只能周五，第二位周三最好，周五也可以」。转写结束后，网页按照“第一位”和“第二位”分栏，保留可修改的文字。它不会根据声音猜测身份。
 
@@ -12,7 +16,7 @@
 
 点「我的讨论」可继续上次的讨论。需要分别核对选项和底线时，可以从「其他方式与示例」进入[逐人确认](https://smu-diga.github.io/deal/?setup=guided&lang=zh)。
 
-每份答案都写明**推荐方案、方案性质、适用范围**。点「复制答案」可以把三部分一起带走。复制的内容包含方案中的名称和分配，省略原始发言、个人评分和讨论链接。找不到可行方案时，会说明已排除哪些可能性，以及还有什么没检查。
+每份答案都写明**推荐方案、方案性质、适用范围**。点「复制答案」可以把三部分一起带走。复制的内容包含方案中的名称、分配和主动补充的约定，省略原始发言、个人评分和讨论链接。找不到可行方案时，会说明已排除哪些可能性，以及还有什么没检查。
 
 例如，[两支乐队共用排练室](https://smu-diga.github.io/deal/?page=examples/research&lang=zh)时，双方轮流用周五，整个周期内的平均分都达标，单独一轮可能低于底线。换一组条件后，可以看到[七轮不够，八轮可行](https://smu-diga.github.io/deal/?page=examples/research&case=long&lang=zh)，或[换任何周期也达不到底线](https://smu-diga.github.io/deal/?page=examples/research&case=infeasible&lang=zh)。
 
@@ -24,13 +28,13 @@
 
 网页版在当前浏览器里计算和保存。共用这个浏览器的人都能查看回答。分享首页可以让别人独立使用，讨论记录不会随链接同步。首次联网加载并完成缓存后，支持离线缓存的浏览器可以断网使用。也可以在「怎样使用」里下载不含讨论记录的离线网页，用桌面浏览器打开。
 
-Deal helps small groups make decisions. On the homepage, enter one thought per person and tap **See suggestion**. One person can record the whole group’s ideas. When everyone agrees, tap **We all agree** once. This records a shared decision without collecting individual votes.
+Deal helps small groups make decisions. Describe both sides in the first field or enter one thought per person. Tap **See suggestion**. In the [release example](https://smu-diga.github.io/deal/?example=release&private=1&lang=en), local rules identify the goal and concern. You can add a condition to the proposed next step. This line is included in the copied answer. Agreement on a test plan leaves the launch decision open. Deal records agreement with a single button and collects no individual votes in this flow.
 
 This project is inspired by [Goldman and Procaccia’s Spliddit](https://procaccia.info/wp-content/uploads/2020/03/spliddit.pdf). Navigation, guided discussions and the method library support Chinese and English. Some examples, manual flows and solver details remain in English.
 
 ## Browser edition
 
-The [GitHub Pages site](https://smu-diga.github.io/deal/) runs the Rust solver and local drafting rules in WebAssembly. The editable preview shows candidates and individual constraints. When options are missing, answer with a short list such as “skiing or swimming.” Suggestions and previews use the same rules. Conditional statements can remain unresolved. You can find saved discussions under **My events** and delete a shared decision under **Summary and notes**. There are no OpenAI calls or shared database. Links to external sources open separately.
+The [GitHub Pages site](https://smu-diga.github.io/deal/) runs the Rust solver and local drafting rules in WebAssembly. Open discussions use short excerpts to highlight goals, concerns and conditions. The rules can miss nuance. Tap a line to fix the original text. When comparing specific choices, you can supply a short list such as “skiing or swimming.” You can find saved discussions under **My events** and delete a shared decision under **Summary and notes**. There are no OpenAI calls or shared database. Links to external sources open separately.
 
 Every answer includes a proposal or finding, what the evidence supports, and its limits. **Copy answer** includes all three, including any names in the plan. Quick suggestions count recognizable statements. Only scored methods test properties against submitted ratings. For a custom plan, single statements such as “Total duration at most 60 minutes” and “Total duration is 45 minutes” support a local check of the stated limit. The templates require no model service. A missing result says nothing about the state of academic research.
 
@@ -63,6 +67,8 @@ python3 -B tests/answer_smoke.py
 python3 -B tests/answer_smoke.py target/Deal.html
 python3 -B tests/conversation_smoke.py
 python3 -B tests/conversation_smoke.py target/Deal.html
+python3 -B tests/open_smoke.py
+python3 -B tests/open_smoke.py target/Deal.html
 python3 -B tests/private_voice_smoke.py
 python3 -B tests/private_voice_smoke.py target/Deal.html
 ```

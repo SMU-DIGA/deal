@@ -47,6 +47,12 @@ dialog [data-member][aria-current=true]{background:var(--mint);color:var(--fores
 #answer-facts p{font-size:15px;line-height:1.55;margin:0;color:var(--ink)}
 #answer-facts .answer-limit{margin-top:12px;color:#455f52;font-size:14px}
 .shared-result #answer-top+h1{margin:6px 0 18px}
+.open-discussion .focus-question{color:var(--green);font-weight:600;margin:0 0 16px;line-height:1.45}
+.open-discussion h1{font-size:clamp(23px,2.6vw,34px);line-height:1.35;overflow-wrap:anywhere;letter-spacing:-.02em}
+.open-discussion .next-question{padding:14px 16px}
+.next-question label{font-size:15px;color:var(--forest);display:block;margin-bottom:8px;line-height:1.45}
+.next-question .voice-field{margin:0}
+.next-question small{color:#476254;font-size:13px}
 @media(max-width:670px){
   #answer-facts{margin:14px 0 18px;padding-left:11px}
   #answer-facts p{font-size:14px}

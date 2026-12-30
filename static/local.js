@@ -58,7 +58,7 @@ export function saveQuick(quick,previous,temporary=previous?.temporary){
   function update(){
     if(previous&&JSON.parse(localStorage.getItem(key))?.revision!==previous.revision)
       throw failure(409,'讨论已更改或删除，请刷新。 This discussion changed. Please reload.')
-    const label=quick.decision||quick.suggestions[0]||quick.notes[0]
+    const label=quick.decision||quick.outline?.plan||quick.suggestions[0]||quick.notes[0]
     const chars=Array.from(label)
     const record={id,quick,kind:'choice',people:quick.notes.length,created:previous?.created??Date.now(),
       title:chars.slice(0,60).join('')+(chars.length>60?'…':''),revision:(previous?.revision||0)+1}

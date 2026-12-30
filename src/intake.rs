@@ -212,7 +212,7 @@ fn mentions(text: &str, term: &str) -> bool {
     })
 }
 
-fn any(text: &str, alternatives: &str) -> bool {
+pub(crate) fn any(text: &str, alternatives: &str) -> bool {
     alternatives.split('|').any(|term| mentions(text, term))
 }
 
@@ -236,6 +236,18 @@ fn named(text: &str, option: &str) -> bool {
             let en = en.to_lowercase();
             (option == *cn && mentions(text, &en)) || (option == en && mentions(text, cn))
         })
+}
+
+#[cfg(any(target_arch = "wasm32", test))]
+pub(crate) fn all_named(notes: &[String], options: &[String]) -> bool {
+    let options = options.iter().map(|s| normalize(s)).collect::<Vec<_>>();
+    notes.iter().all(|s| {
+        let note = normalize(s);
+        let slots = time::find(&note);
+        options.iter().any(|option| {
+            named(&note, option) || time::exact(option).is_some_and(|slot| slots.contains(&slot))
+        })
+    })
 }
 
 fn schedule(text: &str, zh: bool) -> Vec<String> {
@@ -262,7 +274,7 @@ fn listed(sentence: &str) -> Option<&str> {
     .then_some(list)
 }
 
-fn explicit_list(notes: &[String]) -> Vec<String> {
+pub(crate) fn explicit_list(notes: &[String]) -> Vec<String> {
     let mut options = vec![];
     for list in notes
         .iter()

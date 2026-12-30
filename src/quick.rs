@@ -1,6 +1,6 @@
 //! Stateless, shared ideas for a conversation. Counts describe text hints.
 //! No event, report, or agreement is created.
-use crate::{events, intake};
+use crate::{events, framing, intake};
 use serde::{Deserialize, Serialize};
 use std::cmp::Reverse;
 
@@ -19,6 +19,8 @@ pub(crate) struct Draft {
     evidence: Vec<Evidence>,
     excluded: Vec<Exclusion>,
     model: Problem,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    frame: Option<framing::Frame>,
 }
 
 #[derive(Serialize)]
@@ -144,15 +146,15 @@ pub(crate) fn suggest(
         clarification,
     }: Discussion,
 ) -> events::Api<Draft> {
-    if !(2..=6).contains(&notes.len())
+    if !(1..=6).contains(&notes.len())
         || notes
             .iter()
             .any(|s| s.trim().is_empty() || s.chars().count() > 1500)
     {
         return Err(events::bad(if zh {
-            "请提供 2 至 6 人的想法，每人 1 至 1500 字。"
+            "请提供 1 至 6 段想法，每段 1 至 1500 字。"
         } else {
-            "Add a thought from each of 2 to 6 people, up to 1,500 characters each."
+            "Add 1 to 6 notes, up to 1,500 characters each."
         }));
     }
     let supplied = clarification
@@ -176,6 +178,34 @@ pub(crate) fn suggest(
         }
     };
     let (topic, one_time) = intake::problem_context(&notes, &options, supplied.is_some());
+    // A deadline mentioned in a disagreement is not an option to vote on.
+    // Only explicit choices take precedence over the open discussion.
+    if supplied.is_none()
+        && intake::explicit_list(&notes).is_empty()
+        && let Some(frame) = framing::extract(&notes, &options, topic)
+    {
+        return Ok(Draft {
+            suggestions: vec![],
+            question: "",
+            considered: 0,
+            evidence: vec![],
+            excluded: vec![],
+            model: Problem {
+                topic: "open",
+                options: vec![],
+                people: notes.iter().map(|_| Statement::default()).collect(),
+                one_time,
+            },
+            frame: Some(frame),
+        });
+    }
+    if notes.len() == 1 {
+        return Err(events::bad(if zh {
+            "再说说另一方的难处，或补上第二个人的想法。"
+        } else {
+            "Tell us what the other side is concerned about, or add a second person's thoughts."
+        }));
+    }
     let (hints, people): (Vec<_>, Vec<_>) = notes
         .iter()
         .map(|note| {
@@ -258,6 +288,7 @@ pub(crate) fn suggest(
         considered: options.len(),
         evidence,
         excluded,
+        frame: None,
         model: Problem {
             topic,
             options,
@@ -278,6 +309,164 @@ mod tests {
             clarification: None,
         })
         .unwrap()
+    }
+
+    #[test]
+    fn two_observations_need_no_known_vocabulary_or_options() {
+        for notes in [
+            vec!["总部催得急，仓库还没到货"],
+            vec!["总部催得急", "仓库还没到货"],
+        ] {
+            let d = draft(&notes, true);
+            let frame = serde_json::to_value(d.frame).unwrap();
+            assert_eq!(frame["points"][0]["kind"], "statement");
+            assert_eq!(frame["points"][1]["kind"], "statement");
+            assert!(d.model.options.is_empty() && d.evidence.is_empty());
+        }
+    }
+
+    #[test]
+    fn a_single_account_can_describe_a_tradeoff_without_casting_votes() {
+        let d = draft(&["团队想赶紧发布产品，工程师担心质量和返工"], true);
+        let spoken = draft(&["团队想赶紧发布产品工程师担心质量和返工"], true);
+        assert_eq!(
+            serde_json::to_value(&d.frame).unwrap(),
+            serde_json::to_value(&spoken.frame).unwrap()
+        );
+        assert_eq!(d.model.topic, "open");
+        assert_eq!(d.considered, 0);
+        assert!(d.model.options.is_empty() && d.suggestions.is_empty());
+        assert!(d.evidence.is_empty() && d.excluded.is_empty() && d.question.is_empty());
+        assert_eq!(d.model.people.len(), 1);
+        assert!(d.model.people[0].veto.is_empty());
+        assert_eq!(
+            serde_json::to_value(d.frame).unwrap(),
+            serde_json::json!({"points":[
+                {"person":0,"kind":"goal","text":"团队想赶紧发布产品"},
+                {"person":0,"kind":"concern","text":"工程师担心质量和返工"},
+            ],"urgent":true})
+        );
+    }
+
+    #[test]
+    fn open_points_keep_speaker_order_and_do_not_turn_deadlines_into_options() {
+        let d = draft(
+            &[
+                "I’m worried we can't finish on time.",
+                "The team wants to ship by Friday.",
+                "We must not skip testing.",
+                "If the tests fail, we must wait.",
+                "Can't decide yet.",
+                "We have to stay below $2,500.50.",
+            ],
+            false,
+        );
+        assert_eq!(d.model.people.len(), 6);
+        assert!(d.suggestions.is_empty());
+        assert_eq!(
+            serde_json::to_value(d.frame).unwrap()["points"],
+            serde_json::json!([
+                {"person":0,"kind":"concern","text":"I’m worried we can't finish on time"},
+                {"person":1,"kind":"goal","text":"The team wants to ship by Friday"},
+                {"person":2,"kind":"constraint","text":"We must not skip testing"},
+                {"person":3,"kind":"condition","text":"If the tests fail, we must wait"},
+                {"person":4,"kind":"statement","text":"Can't decide yet"},
+                {"person":5,"kind":"constraint","text":"We have to stay below $2,500.50"},
+            ])
+        );
+        for (note, concern, limit) in [
+            (
+                "我想周六请朋友来家里，室友怕吵醒孩子，晚上八点后不能在家聚会",
+                "室友怕吵醒孩子",
+                "晚上八点后不能在家聚会",
+            ),
+            (
+                "我想转行但是家人担心收入，不能动用应急金",
+                "家人担心收入",
+                "不能动用应急金",
+            ),
+            (
+                "I want to move but she fears losing touch. We must keep the car.",
+                "she fears losing touch",
+                "We must keep the car",
+            ),
+        ] {
+            let d = draft(&[note], true);
+            let frame = serde_json::to_value(d.frame).unwrap();
+            let p = &frame["points"];
+            assert_eq!(p[0]["kind"], "goal");
+            assert_eq!(p[1]["kind"], "concern");
+            assert_eq!(p[1]["text"], concern);
+            assert_eq!(p[2]["kind"], "constraint");
+            assert_eq!(p[2]["text"], limit);
+        }
+    }
+
+    #[test]
+    fn negations_and_questions_do_not_create_positive_claims_or_urgency() {
+        for (note, concern) in [
+            ("团队不急着发布，工程师不担心质量，只担心返工", "只担心返工"),
+            (
+                "我不想赶紧搬家，你怕搬家吗？我在意的是通勤",
+                "我在意的是通勤",
+            ),
+            (
+                "We don't want to move quickly. I'm not worried about cost. I fear isolation.",
+                "I fear isolation",
+            ),
+        ] {
+            let frame = serde_json::to_value(draft(&[note], false).frame).unwrap();
+            assert_eq!(frame["urgent"], false);
+            assert_eq!(frame["points"][0]["kind"], "statement");
+            assert_eq!(frame["points"][1]["kind"], "statement");
+            assert_eq!(frame["points"][2]["kind"], "concern");
+            assert_eq!(frame["points"][2]["text"], concern);
+        }
+    }
+
+    #[test]
+    fn different_goals_can_be_discussed_before_options_are_named() {
+        for notes in [
+            vec!["我想把空房改成书房，家人希望保留客房"],
+            vec![
+                "I hope to stay closer to family",
+                "We want to live near work",
+            ],
+        ] {
+            let d = draft(&notes, true);
+            assert_eq!(d.model.topic, "open");
+            assert!(d.suggestions.is_empty());
+            let f = serde_json::to_value(d.frame).unwrap();
+            assert_eq!(f["points"][0]["kind"], "goal");
+            assert_eq!(f["points"][1]["kind"], "goal");
+        }
+        let d = draft(&["我想换工作", "家人主要是担心收入"], true);
+        let f = serde_json::to_value(d.frame).unwrap();
+        assert_eq!(f["points"][1]["kind"], "concern");
+        assert!(draft(&["我想搬家", "我想搬家"], true).frame.is_none());
+    }
+
+    #[test]
+    fn explicit_choices_and_existing_simple_discussions_stay_on_the_choice_path() {
+        for notes in [
+            ["选项：周三、周五。我想周三", "担心周五下雨"],
+            ["今天我更想滑雪", "要我选的话我喜欢游泳"],
+            ["总预算不超过 600 元。", "总预算至少 400 元。"],
+            ["我不喜欢吃火锅", "我想吃火锅"],
+            ["我不能吃火锅", "我想吃火锅"],
+        ] {
+            assert!(draft(&notes, true).frame.is_none());
+        }
+        let d = suggest(Discussion {
+            notes: vec!["我想周五上线".into(), "担心质量".into()],
+            zh: true,
+            clarification: Some("试用还是延期".into()),
+        })
+        .unwrap();
+        assert!(d.frame.is_none());
+        assert_eq!(d.model.options, ["试用", "延期"]);
+        let d = draft(&["我希望周五上线", "不能跳过验收"], true);
+        assert!(d.frame.is_some() && d.model.options.is_empty());
     }
 
     #[test]
