@@ -84,7 +84,7 @@ def live_notes(page):
 
 def temporary(page, base, saved_url):
     # Protect the existing discussion as well as the new private conversation.
-    page.goto(base)
+    page.goto(base + "?setup=talk")
     page.wait_for_selector("#quick")
     snapshot = "() => [location.href, history.length, history.state, {...localStorage}, {...sessionStorage}]"
     original = page.evaluate(snapshot)
@@ -108,7 +108,7 @@ def temporary(page, base, saved_url):
     expect(page.locator("#list .row")).to_have_count(1)
     page.click("#list .row")
     expect(page).to_have_url(saved_url)
-    page.goto(base + "?private=1&lang=zh")
+    page.goto(base + "?setup=talk&private=1&lang=zh")
     expect(page.locator("#private-session")).to_be_checked()
     expect(page.locator("#main[data-private]")).to_be_visible()
     expect(page.locator("#new")).to_have_attribute("href", re.compile("private=1"))

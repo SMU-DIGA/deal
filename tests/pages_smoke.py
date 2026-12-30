@@ -37,9 +37,9 @@ def serve(site):
                 worker.join()
 
 
-def offline_home(page, base, guided=False):
-    page.goto(base + ("?setup=guided" if guided else ""))
-    form = ".guided-start" if guided else "form#quick"
+def offline_home(page, base, guided=False, picker=False):
+    page.goto(base + ("?setup=guided" if guided else "" if picker else "?setup=talk"))
+    form = ".guided-start" if guided else "#everyday [data-topic]" if picker else "form#quick"
     page.wait_for_selector(form)
     assert page.evaluate("document.body.scrollWidth <= innerWidth")
     if not base.startswith("file:"):
@@ -241,7 +241,7 @@ def check(base):
         phone.click("aside summary")
         phone.click("#delete")
         phone.click("#erase")
-        phone.wait_for_selector("#quick")
+        phone.wait_for_selector("#everyday [data-topic]")
         phone.get_by_role("link", name="我的讨论").click()
         phone.wait_for_selector("#list .empty")
         phone.reload()

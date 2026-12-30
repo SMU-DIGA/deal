@@ -4,6 +4,7 @@ import {wireVoice} from './voice.js'
 import {answerView,quickAnswer} from './answer.js'
 import {conversation,describeModel,draftNotes} from './conversation.js'
 import {focalQuestion,outlineFor} from './open.js'
+import {pickerUI} from './picker.js'
 
 // One shared page. Only the group's explicit action below records a decision.
 export function quickUI({main,esc,i,api,eventApi,busy,toast,dialog,guided}){
@@ -44,7 +45,8 @@ export function quickUI({main,esc,i,api,eventApi,busy,toast,dialog,guided}){
   function home(previous=null,notes=previous?.quick.notes,temporary=previous?!!previous.temporary:startPrivate,initial=previous?.quick.clarification){
     guided.navigation(previous?'discussion':'home',previous,!!previous,true)
     mode(temporary)
-    shell(`<h1>${t('说说你们的分歧。','Where do you disagree?')}</h1>
+    shell(`${previous?'':`<a class="plain talk-back" href="${temporary?privateHome():href('/')}">${i('left',16)} ${t('选一个日常问题','Pick a topic')}</a>`}
+      <h1>${t('说说你们的分歧。','Where do you disagree?')}</h1>
       <p>${t('点麦克风，讲讲想做什么、担心什么。一个人可以讲完，也能分开说。','Tell us what you want and what worries you. Speak for both sides or take turns.')}</p>
       <form class="composer" id="quick" autocomplete="off" spellcheck="false" autocorrect="off">
         <div id="notes"></div>
@@ -120,6 +122,7 @@ export function quickUI({main,esc,i,api,eventApi,busy,toast,dialog,guided}){
   }
 
   function event(e,custom=false,detail=''){
+    if(e.quick.everyday)return picker.settled(e)
     guided.navigation('discussion',e)
     mode(!!e.temporary)
     const {notes,suggestions,decision,question,frame,outline}=e.quick
@@ -165,15 +168,7 @@ export function quickUI({main,esc,i,api,eventApi,busy,toast,dialog,guided}){
     </div>`)
     window.scrollTo(0,0)
     $('#edit-notes').onclick=()=>home(e)
-    if(!e.temporary)$('#delete-quick').onclick=()=>{
-      const modal=dialog(`<h2>${t('删除这场讨论和所有原话？','Delete this discussion and its notes?')}</h2>
-        <button class="btn red" id="delete-final">${t('删除','Delete')}</button>`)
-      const remove=modal.querySelector('#delete-final')
-      remove.onclick=()=>busy(remove,async()=>{
-        await eventApi(e.id,'',null,'DELETE')
-        location.href=href('/events')
-      },t('删除中…','Deleting…'))
-    }
+    if(!e.temporary)wireDelete(e)
     if(decision)return
     if(own||following){
       wireVoice($('.composer'),t(true,false))
@@ -204,5 +199,22 @@ export function quickUI({main,esc,i,api,eventApi,busy,toast,dialog,guided}){
     }
   }
 
-  return {home,event}
+  function wireDelete(e){
+    $('#delete-quick').onclick=()=>{
+      const modal=dialog(`<h2>${t('删除这场讨论和所有记录？','Delete this discussion and its notes?')}</h2>
+        <button class="btn red" id="delete-final">${t('删除','Delete')}</button>`)
+      const remove=modal.querySelector('#delete-final')
+      remove.onclick=()=>busy(remove,async()=>{
+        await eventApi(e.id,'',null,'DELETE')
+        location.href=href('/events')
+      },t('删除中…','Deleting…'))
+    }
+  }
+
+  const picker=pickerUI({main,shell,mode,guided,esc,i,busy,wireDelete,privateHome})
+  function start(){
+    if(params.get('setup')==='talk'||params.get('example')==='release')return home()
+    picker.start(startPrivate)
+  }
+  return {home:start,event}
 }

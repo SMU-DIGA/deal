@@ -2,7 +2,15 @@
 
 [打开 Deal 中文版](https://smu-diga.github.io/deal/?lang=zh) · [Open in English](https://smu-diga.github.io/deal/?lang=en)
 
-打开网页就能用，无需安装或注册。点第一个「语音输入」就能把双方的难处一起讲完，也可以每人一栏，最多六人。
+打开网页，选一件事，再选最像你们的情况，就能看到一条可以试试的建议。比如点「分家务」和「总是同一个人在做」，试试让上次收拾的人今晚休息。无需安装、注册、打字或轮流打分。
+
+首页有 7 个主题、21 种情况。每种情况提供两个预先写好的办法。点「复制这句」可以把商量的话带走。点「换个办法」看看另一种做法。「为什么这样做？」里写了各自的好处和局限。要算人均费用、找出两人都有空的晚上，或抽签决定这次谁先做家务，可以直接用建议下方的小工具。
+
+选择过程中不写入讨论记录。大家都接受时，点一次「都同意」，**Deal?** 就会变成 **Deal!**。默认在当前浏览器保存选中的约定和计算结果。取消勾选「同意后保存在此浏览器」就不保存。点「我的讨论」可以查看或删除已存的约定。
+
+### 如果情况比较特别
+
+点[自己说](https://smu-diga.github.io/deal/?setup=talk&lang=zh)，可以用文字或语音把双方的难处一起讲完，也可以每人一栏，最多六人。普通模式下，点「看看建议」会把这场讨论保存在本浏览器。
 
 [试试产品发布的例子](https://smu-diga.github.io/deal/?example=release&private=1&lang=zh)。只说「团队想赶紧发布产品，工程师担心质量和返工」，第二栏留空。页面会标出目标和顾虑。点「看看建议」，先商量怎样验证核心流程。还可以说一句「支付流程没测通就不能发」，把这个条件写进方案。点「都同意这一步」只记录对验证办法的约定，正式发布仍需另议。
 
@@ -20,7 +28,7 @@
 
 例如，[两支乐队共用排练室](https://smu-diga.github.io/deal/?page=examples/research&lang=zh)时，双方轮流用周五，整个周期内的平均分都达标，单独一轮可能低于底线。换一组条件后，可以看到[七轮不够，八轮可行](https://smu-diga.github.io/deal/?page=examples/research&case=long&lang=zh)，或[换任何周期也达不到底线](https://smu-diga.github.io/deal/?page=examples/research&case=infeasible&lang=zh)。
 
-首页的建议只依据本地规则能识别的发言。对于自拟方案，可以核对写成独立整句的总预算、总费用（元）或总时长（分钟）。例如两人分别说「总预算至少 400 元」「总预算不超过 600 元」，方案写「总预算 500 元」，页面会说明上下限和余量。只核对同名、同单位的非负整数，不会从人均金额或复杂条件推算总额。没有核对过的性质会标明未知。
+「自己说」的建议只依据本地规则能识别的发言。对于自拟方案，可以核对写成独立整句的总预算、总费用（元）或总时长（分钟）。例如两人分别说「总预算至少 400 元」「总预算不超过 600 元」，方案写「总预算 500 元」，页面会说明上下限和余量。只核对同名、同单位的非负整数，不会从人均金额或复杂条件推算总额。没有核对过的性质会标明未知。
 
 **涉及敏感内容时，请先勾选「临时讨论」或[从这里直接进入临时模式](https://smu-diga.github.io/deal/?private=1&lang=zh)。** 该次快捷讨论只保留在当前网页的内存中，不写入讨论历史。刷新或离开页面后清空。网页只允许浏览器确认可在本机处理的语音识别。若不支持本机识别，可直接输入文字。系统键盘听写可能联网，主动复制的内容仍会进入剪贴板。
 
@@ -28,7 +36,9 @@
 
 网页版在当前浏览器里计算和保存。共用这个浏览器的人都能查看回答。分享首页可以让别人独立使用，讨论记录不会随链接同步。首次联网加载并完成缓存后，支持离线缓存的浏览器可以断网使用。也可以在「怎样使用」里下载不含讨论记录的离线网页，用桌面浏览器打开。
 
-Deal helps small groups make decisions. Describe both sides in the first field or enter one thought per person. Tap **See suggestion**. In the [release example](https://smu-diga.github.io/deal/?example=release&private=1&lang=en), local rules identify the goal and concern. You can add a condition to the proposed next step. This line is included in the copied answer. Agreement on a test plan leaves the launch decision open. Deal records agreement with a single button and collects no individual votes in this flow.
+Pick a topic and then a situation to get a suggestion without typing. Copy a message, try a second idea, or open **Why this suggestion?** for the reasoning and limitations. Optional tools let you split a bill, compare free evenings, or draw lots for a chore. The picker saves only the agreed plan, and only if saving is enabled.
+
+For other cases, choose [In your words](https://smu-diga.github.io/deal/?setup=talk&lang=en). Describe both sides in the first field or enter one thought per person. Tap **See suggestion**. In the [release example](https://smu-diga.github.io/deal/?example=release&private=1&lang=en), local rules identify the goal and concern. You can add a condition to the proposed next step. This line is included in the copied answer. Agreement on a test plan leaves the launch decision open. Deal records agreement with a single button and collects no individual votes in this flow.
 
 This project is inspired by [Goldman and Procaccia’s Spliddit](https://procaccia.info/wp-content/uploads/2020/03/spliddit.pdf). Navigation, guided discussions and the method library support Chinese and English. Some examples, manual flows and solver details remain in English.
 
@@ -58,6 +68,8 @@ python3 scripts/build_pages.py
 Open `target/Deal.html` directly or serve `target/pages/` on localhost. The browser tests need Python Playwright and Chromium. They cover shared decisions, simulated speech input, offline creation and reload, individual reviews, examples, rent division and deletion.
 
 ```sh
+python3 -B tests/everyday_smoke.py
+python3 -B tests/everyday_smoke.py target/Deal.html
 python3 -B tests/pages_smoke.py
 python3 -B tests/pages_smoke.py target/Deal.html
 python3 -B tests/ui_smoke.py

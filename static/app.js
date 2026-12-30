@@ -64,11 +64,12 @@ main.addEventListener('click',async ev=>{
   const button=ev.target.closest('.copy-answer')
   if(!button)return
   const answer=button.dataset.answer
+  const line=button.classList.contains('copy-line')
   try{
     await navigator.clipboard.writeText(answer)
-    toast(t('已复制答案和适用范围','Answer and limits copied'))
+    toast(line?t('已复制这句话','Message copied'):t('已复制答案和适用范围','Answer and limits copied'))
   }catch{
-    const label=t('请手动复制答案','Copy the answer manually')
+    const label=line?t('请手动复制这句话','Copy this message'):t('请手动复制答案','Copy the answer manually')
     const modal=dialog(`<h2>${label}</h2><textarea aria-label="${label}" readonly rows="10">${esc(answer)}</textarea>`)
     $('textarea',modal).select()
   }

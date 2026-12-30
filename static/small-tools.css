@@ -1,0 +1,21 @@
+/* Optional refinements to a suggested plan. */
+.tool-draw:disabled{cursor:default}
+.tool-result{color:var(--forest);font-size:14px;overflow-wrap:anywhere}
+.tool-result:not(:empty){padding:10px 0 4px}
+details:is(.tool-time,.tool-split){margin:0;border:0}
+details:is(.tool-time,.tool-split)>summary{font-size:15px;min-height:44px;padding:9px 0;color:var(--green)}
+.tool-values{display:grid;grid-template-columns:minmax(0,1fr) 84px;gap:12px}
+.tool-values :is(input[name=amount],select[name=count]){font-size:16px;height:46px}
+.tool-values input[aria-invalid=true]{border-color:var(--error)}
+.tool-time table{width:100%;font-size:14px;text-align:center;border-spacing:4px;table-layout:fixed}
+.tool-time caption{color:var(--forest);font-size:13px;padding:0 0 5px}
+.tool-time td,.tool-time th{padding:0}
+.tool-time th{font-weight:560}
+.tool-time thead td{width:44px}
+.tool-time thead th{font-size:13px}
+.tool-time td label{position:relative;cursor:pointer}
+.tool-time label input[type=checkbox]{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0}
+.tool-time td span{display:grid;place-items:center;border-radius:10px;background:white;border:1px solid #c9dacf;height:44px}
+.tool-time input:checked+span{background:var(--green);color:white;border-color:var(--green)}
+.tool-time input:checked+span::after{content:"✓";font-size:18px;font-weight:700}
+.tool-time input:focus-visible+span{outline:3px solid #5696d6;outline-offset:1px}
