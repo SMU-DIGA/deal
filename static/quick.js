@@ -211,7 +211,7 @@ export function quickUI({main,esc,i,api,eventApi,busy,toast,dialog,guided}){
     }
   }
 
-  const picker=pickerUI({main,shell,mode,guided,esc,i,busy,wireDelete,privateHome})
+  const picker=pickerUI({main,shell,mode,guided,esc,i,busy,wireDelete,privateHome,api})
   function start(){
     if(params.get('setup')==='talk'||params.get('example')==='release')return home()
     picker.start(startPrivate)

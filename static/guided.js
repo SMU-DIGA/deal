@@ -59,7 +59,7 @@ export function guidedUI({main,esc,i,api,eventApi,storeAccess,busy,toast,back,di
         <li>${t('先看看建议，点「复制这句」就能把商量的话带走。不合适就换个办法。','Try a suggestion. Copy a message to discuss it with someone, or try another idea.')}</li>
         <li>${t('大家都点头了，再点一次「都同意」。选中的办法才会记到「我的讨论」，也可以取消保存。','Tap We agree once everyone agrees. You can save the plan to My events or turn saving off.')}</li>
       </ol>
-      <p>${t('建议来自预先写好的例子，点「为什么这样做？」可以看适用条件。没有合适的情况？点「自己说」用文字或语音描述。','Suggestions use examples. See Why this suggestion? for limits. Choose In your words to type or speak instead.')}</p>
+      <p>${t('点方案下方的结论，查看成立条件和依据。普通建议只供商量。两个人可以在同一屏选出各自的想法，核对分工、时长或共同接受的办法。结果只依据填报内容。','Tap the claim below a plan to see conditions and reasoning. General suggestions are starting points. Two people can check a split, a duration or mutual acceptance on one screen using their own reports.')}</p>
       <p class="smallprint">${localPrivacy()}</p>${download}`):
       dialog(`<h2>${t('怎样一起商量','How it works')}</h2><ol class="steps">
       ${simple?`<li>${t('点第一个麦克风就能讲完两边的难处，比如“团队想赶紧发布产品，工程师担心质量和返工”。也可以每人一栏，或用“第一位…第二位…”分开说。','Use the first microphone to describe both sides, for example “We want to launch soon, but engineers worry about quality.” You can also use separate fields or say “Person one… person two…”')}</li>

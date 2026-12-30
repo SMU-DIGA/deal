@@ -7,7 +7,8 @@ import {icon} from './icons.js'
 export function answerView(answer,t,esc){
   const {label,plan,property,limit}=answer
   const what=t('方案性质','What this achieves'),scope=t('适用范围','Limits')
-  const text=[label,plan,'',what,property,'',scope,limit].join('\n')
+  const extra=answer.certificate?['',answer.certificate.headline,answer.certificate.why]:[]
+  const text=[label,plan,'',what,property,'',scope,limit,...extra].join('\n')
   const copy=plan?`<button type="button" class="plain copy-answer" data-answer="${esc(text)}">${icon('copy',15)} ${t('复制答案','Copy answer')}</button>`:''
   return {
     heading:`<div class="answer-heading"><strong>${esc(label)}</strong>${copy}</div>`,

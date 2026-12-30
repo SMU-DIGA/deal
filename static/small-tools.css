@@ -19,3 +19,40 @@ details:is(.tool-time,.tool-split)>summary{font-size:15px;min-height:44px;paddin
 .tool-time input:checked+span{background:var(--green);color:white;border-color:var(--green)}
 .tool-time input:checked+span::after{content:"✓";font-size:18px;font-weight:700}
 .tool-time input:focus-visible+span{outline:3px solid #5696d6;outline-offset:1px}
+
+/* Show the scope next to the outcome, with the proof a tap away. */
+#everyday .every-result h1{margin-bottom:8px}
+#everyday details.explain{margin:0 0 13px;border:0;background:#f8fbf8;border-radius:12px;padding:0 12px}
+.explain[data-status=checked] summary{color:#095733}
+#everyday .explain[data-status=checked]{background:#ceedd7}
+#everyday .explain[data-status=conflict]{background:#fff3dd}
+.explain[data-status=conflict] summary{color:#7f440e}
+.explain[data-status=guide] summary{color:#516659;font-weight:540}
+#everyday .explain summary{line-height:1.4;min-height:44px}
+#everyday .explain[open] summary{border-bottom:1px solid #1b5b3126;margin-bottom:9px}
+#reason strong{display:block}
+#everyday #reason .witness{margin:3px 0;font-size:13px;color:var(--forest)}
+#reason .witness+p:not(.witness){margin-top:10px}
+#reason .proof-link{display:inline;color:var(--green);text-decoration:underline;text-underline-offset:2px;overflow-wrap:anywhere;font-size:13px}
+#reason .proof-link svg{display:inline;vertical-align:middle}
+#everyday .check-tool{border:0}
+.check-tool summary{padding:8px 0;min-height:44px;font-size:15px;color:var(--green)}
+.given-option{display:flex;gap:9px;font-size:14px;margin-bottom:7px;line-height:1.55}
+.given-option b{color:var(--green)}
+.check-instructions,.check-feedback{font-size:13px;color:#3a5748}
+.check-feedback:not(:empty){margin:8px 0 0}
+.choice-row{display:flex;align-items:stretch;gap:6px;margin-top:7px}
+.choice-row b{display:flex;align-items:center;width:36px;flex-shrink:0;font-size:13px;font-weight:550}
+.choice-row button{background:white;border-radius:10px;border:1px solid #bdd7c7;min-height:44px;line-height:1.25;flex:1 1 0;padding:3px 1px;font-size:14px;color:var(--forest);overflow-wrap:anywhere}
+.choice-row button[aria-pressed=true]{background:var(--green);border-color:var(--green);color:white;font-weight:620}
+.check-tool #clear-check{font-size:13px;min-height:36px}
+#everyday #agree:disabled{cursor:default}
+#everyday .keep-choice{display:flex;width:fit-content}
+#everyday #refine+.say-card{margin-top:10px}
+#everyday #talk.textlink{margin-top:3px}
+.method-worksheets{gap:10px 22px;flex-wrap:wrap;margin-top:14px}
+@media(max-width:370px){
+  .choice-row{gap:4px}
+  .choice-row b{width:32px;font-size:12px}
+  .choice-row button{font-size:13px}
+}

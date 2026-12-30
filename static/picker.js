@@ -4,10 +4,11 @@ import {drawing} from './icons.js'
 import {everyday} from './everyday.js'
 import {smallTool} from './small-tools.js'
 import {answerView} from './answer.js'
+import {checkTogether,scopeOf,sources} from './guarantees.js'
 
 // The first two taps only explore. Save a snapshot of the actual wording
 // and calculation when the group agrees, never the form fields or votes.
-export function pickerUI({main,shell,mode,guided,esc,i,busy,wireDelete,privateHome}){
+export function pickerUI({main,shell,mode,guided,esc,i,busy,wireDelete,privateHome,api}){
   const {t}=guided
   const $=selector=>main.querySelector(selector)
   let temporary=false,keep=true,topic,scenario
@@ -67,10 +68,15 @@ export function pickerUI({main,shell,mode,guided,esc,i,busy,wireDelete,privateHo
     const title=saved?.title||scenario.label
     const initial=saved||scenario.plans[0]
     let chosen=initial
+    const kind=initial.tool||'common'
     page(`<div class="every-result" id="${e?'settled':'proposal'}">
       ${e?'':back(topic.label)}
       <div class="case-label">${e?i('circle',19):''}${esc(title)}</div>
       <h1 aria-live="polite">${esc(initial.plan)}</h1>
+      <details class="explain">
+        <summary><span id="claim"></span>${i('chevron',17)}</summary>
+        <div id="reason"></div>
+      </details>
       <div id="refine"></div>
       <div class="say-card">
         <div class="flex between"><strong>${t('可以这样说','Try saying')}</strong>
@@ -89,18 +95,29 @@ export function pickerUI({main,shell,mode,guided,esc,i,busy,wireDelete,privateHo
         e?`<small>${t('已达成一致，记录保存在此浏览器。','Agreed and saved in this browser.')}</small>`:
         `<label class="keep-choice"><input type="checkbox" id="keep-choice" autocomplete="off" ${keep?'checked':''}>
             ${t('同意后保存在此浏览器','Save here when we agree')}</label>`}
-      <details class="explain"><summary>${t('为什么这样做？','Why this suggestion?')}${i('chevron',17)}</summary>
-        <div id="reason"></div>
-      </details>
       ${e?'':`<a class="textlink" id="talk" href="${talk()}">${i('mic',17)}${t('都不合适，自己说说','Need another approach? Tell us more')}</a>`}
     </div>`,e)
-    function update(value){
+    function update(value,pending=false){
       chosen=value||initial
-      const answer=answerView({...chosen,label:e?t('共同决定','Group decision'):t('推荐方案','Recommendation')},t,esc)
+      const certificate=scopeOf(chosen,t)
+      const {headline,status,why,source}=certificate
+      const reference=Object.hasOwn(sources,source)?sources[source]:null
+      const answer=answerView({...chosen,certificate,label:e?t('共同决定','Group decision'):
+        chosen.blocked?t('未达成共识','No joint choice'):t('推荐方案','Recommendation')},t,esc)
       $('.every-result h1').textContent=chosen.plan
+      $('.explain').dataset.status=status
+      $('#claim').textContent=headline
       $('.say-line').textContent=chosen.say
       $('.copy-line').dataset.answer=chosen.say
-      $('#reason').innerHTML=answer.body+answer.heading
+      const lines=(chosen.lines||[]).map(line=>`<p class="witness">${esc(line)}</p>`).join('')
+      $('#reason').innerHTML=answer.body+lines+
+        `<p><strong>${t('依据与边界','Reasoning and scope')}</strong>${esc(why)}</p>`+
+        (reference?`<a href="${reference[1]}" target="_blank" rel="noopener noreferrer" class="proof-link">${esc(reference[0])} ${i('diagonal',15)}</a>`:'')+answer.heading
+      if(!e){
+        $('#agree').disabled=pending||!!chosen.blocked
+        $('#another').hidden=pending||(kind==='common'&&!!chosen.certificate)
+        $('#agree').innerHTML=i('check',18)+(status==='conditional'?t('同意用这条规则','Agree on the rule'):t('都同意','We agree'))
+      }
     }
     update(initial)
     if(e){
@@ -109,10 +126,12 @@ export function pickerUI({main,shell,mode,guided,esc,i,busy,wireDelete,privateHo
     }
     // Preserve tool inputs (and the result of a draw) across alternatives.
     let refined=initial,alternate=false
-    if(initial.tool)smallTool($('#refine'),initial.tool,t,esc,value=>{
+    function refine(value,pending=false){
       refined=value||initial
-      update(refined)
-    })
+      if(!alternate)update(refined,pending)
+    }
+    if(['common','median','chores'].includes(kind))checkTogether($('#refine'),kind,scenario.plans,t,esc,api,refine)
+    else smallTool($('#refine'),kind,t,esc,refine)
     if(!temporary)$('#keep-choice').onchange=ev=>{keep=ev.target.checked}
     $('#back-choice').onclick=()=>goBack(1)
     $('#another').onclick=()=>{
@@ -125,7 +144,7 @@ export function pickerUI({main,shell,mode,guided,esc,i,busy,wireDelete,privateHo
     $('#agree').onclick=()=>busy($('#agree'),async()=>{
       const {plan,say,property,limit}=chosen
       const record=await saveQuick({
-        everyday:{title,plan,say,property,limit},decision:plan,notes:[],suggestions:[]
+        everyday:{title,plan,say,property,limit,certificate:scopeOf(chosen,t)},decision:plan,notes:[],suggestions:[]
       },null,temporary||!keep)
       if(!record.temporary)history.replaceState({},'',href('/events/'+record.id))
       settled(record)
@@ -155,6 +174,14 @@ export function pickerUI({main,shell,mode,guided,esc,i,busy,wireDelete,privateHo
       temporary=privateMode
       render(ev.state?.visit===visit?ev.state.picker:0)
     })
+    // Public examples link to a blank worksheet. Reports stay off the URL.
+    const example=new URLSearchParams(location.search).get('example')
+    if(['fair-chores','duration'].includes(example)){
+      const chores=example==='fair-chores'
+      topic=everyday(t).find(item=>item.id===(chores?'chores':'plans'))
+      scenario=topic.cases[chores?0:2]
+      return result()
+    }
     topics()
   }
   function settled(record){

@@ -2,11 +2,19 @@
 
 [打开 Deal 中文版](https://smu-diga.github.io/deal/?lang=zh) · [Open in English](https://smu-diga.github.io/deal/?lang=en)
 
-打开网页，选一件事，再选最像你们的情况，就能看到一条可以试试的建议。比如点「分家务」和「总是同一个人在做」，试试让上次收拾的人今晚休息。无需安装、注册、打字或轮流打分。
+打开网页，选一件事，再选最像你们的情况，就能看到一条可以试试的建议。比如点「分家务」和「总是同一个人在做」，两人在同一屏点出各自觉得更费力的活，就能核对怎么分。无需安装、注册、打字或轮流打分。
 
-首页有 7 个主题、21 种情况。每种情况提供两个预先写好的办法。点「复制这句」可以把商量的话带走。点「换个办法」看看另一种做法。「为什么这样做？」里写了各自的好处和局限。要算人均费用、找出两人都有空的晚上，或抽签决定这次谁先做家务，可以直接用建议下方的小工具。
+首页有 7 个主题、21 种情况。每种情况提供两个办法。点「复制这句」可以把商量的话带走。点「换个办法」看看另一种做法。点方案下方的结论，查看性质、适用条件和依据。要算人均费用、找共同空闲的晚上或抽签决定谁先做家务，可以直接用建议下方的小工具。
 
-选择过程中不写入讨论记录。大家都接受时，点一次「都同意」，**Deal?** 就会变成 **Deal!**。默认在当前浏览器保存选中的约定和计算结果。取消勾选「同意后保存在此浏览器」就不保存。点「我的讨论」可以查看或删除已存的约定。
+选择过程中不写入讨论记录。大家都接受时，点一次「都同意」，**Deal?** 就会变成 **Deal!**。只选定规则时，按钮会写「同意用这条规则」。默认在当前浏览器保存约定、结论和适用条件，省略逐人填写的内容和逐人比较。取消勾选「同意后保存在此浏览器」就不保存。点「我的讨论」可以查看或删除已存的约定。
+
+### 哪些结论有保证
+
+普通沟通建议会标明未核验公平性。核验只覆盖所选规则、列出的选项和填报数据。下面两个链接都打开空白的临时讨论，选完即可看到结果。
+
+- [两人分三件家务](https://smu-diga.github.io/deal/?example=fair-chores&private=1&lang=zh)。假定两人责任相同，三件都能做，每人按自己的判断把负担相加。每件普通的算 1 份，费力的算 2 份。根据 [Aziz 等人的定理 8](https://cgi.cse.unsw.edu.au/~haziz/fair_mixed_journal.pdf#page=10)，存在同时满足 EF1 和帕累托效率的分配。网页穷举 8 种分法，核对有没有人想和对方整份交换，以及能否减轻一人的负担而不加重另一人的。两行都选「一样累」时，完全无嫉妒做不到，但比较时每人至多扣去自己最累的一件就能消除嫉妒（EF1）。两行都只选「倒垃圾」时，可以各做 2 份。这个规则可能让虚报者获利。例如双方都认为每件只算 1 份时，第一位原本分两件，若把后两件报成 2 份，就只分到洗碗。
+- [定出游时长](https://smu-diga.github.io/deal/?example=duration&private=1&lang=zh)。在五个时长中各选一个理想值，和事先固定的 90 分钟一起取中位数。只比较时长、每人只有一个理想值且同一侧越远越不喜欢时，任何一方都无法单靠虚报获得更喜欢的结果。两人都如实报时结果帕累托有效。参见 [Moulin 的广义中位数机制](https://doi.org/10.1007/BF00128122)。网页能检查所有 25 组填报和 200 种单方改报，无法凭一次选择判断现实偏好是否单峰。
+- 在带有「核对两个人都接受哪种」的情境中，双方分别勾选可以接受的办法。只从交集中选，两个都可行时优先 A，没有交集时不自动达成约定。若所有能接受的结果价值相同，其他结果与不选都计 0，单方虚报无法获利。若偏爱 B，隐瞒对 A 的支持可能改变结果。
 
 ### 如果情况比较特别
 
@@ -36,7 +44,7 @@
 
 网页版在当前浏览器里计算和保存。共用这个浏览器的人都能查看回答。分享首页可以让别人独立使用，讨论记录不会随链接同步。首次联网加载并完成缓存后，支持离线缓存的浏览器可以断网使用。也可以在「怎样使用」里下载不含讨论记录的离线网页，用桌面浏览器打开。
 
-Pick a topic and then a situation to get a suggestion without typing. Copy a message, try a second idea, or open **Why this suggestion?** for the reasoning and limitations. Optional tools let you split a bill, compare free evenings, or draw lots for a chore. The picker saves only the agreed plan, and only if saving is enabled.
+Pick a topic and a situation to get a suggestion without typing. Tap the claim below a plan for its conditions, supporting calculations and limitations. The [three-chore worksheet](https://smu-diga.github.io/deal/?example=fair-chores&private=1&lang=en) checks all eight assignments for envy and Pareto improvements under additive reported burdens. The [trip duration rule](https://smu-diga.github.io/deal/?example=duration&private=1&lang=en) takes the median of two peaks and a preset 90 minutes. Truthful reporting is weakly dominant for single-peaked preferences. Other tools check mutual acceptance, split a bill, compare free evenings or draw lots. With saving enabled, the picker keeps the agreement and its reasoning, omitting individual reports.
 
 For other cases, choose [In your words](https://smu-diga.github.io/deal/?setup=talk&lang=en). Describe both sides in the first field or enter one thought per person. Tap **See suggestion**. In the [release example](https://smu-diga.github.io/deal/?example=release&private=1&lang=en), local rules identify the goal and concern. You can add a condition to the proposed next step. This line is included in the copied answer. Agreement on a test plan leaves the launch decision open. Deal records agreement with a single button and collects no individual votes in this flow.
 
@@ -46,7 +54,7 @@ This project is inspired by [Goldman and Procaccia’s Spliddit](https://procacc
 
 The [GitHub Pages site](https://smu-diga.github.io/deal/) runs the Rust solver and local drafting rules in WebAssembly. Open discussions use short excerpts to highlight goals, concerns and conditions. The rules can miss nuance. Tap a line to fix the original text. When comparing specific choices, you can supply a short list such as “skiing or swimming.” You can find saved discussions under **My events** and delete a shared decision under **Summary and notes**. There are no OpenAI calls or shared database. Links to external sources open separately.
 
-Every answer includes a proposal or finding, what the evidence supports, and its limits. **Copy answer** includes all three, including any names in the plan. Quick suggestions count recognizable statements. Only scored methods test properties against submitted ratings. For a custom plan, single statements such as “Total duration at most 60 minutes” and “Total duration is 45 minutes” support a local check of the stated limit. The templates require no model service. A missing result says nothing about the state of academic research.
+Every answer includes a proposal or finding, what the evidence supports, and its limits. **Copy answer** includes all three, including any names in the plan. Free-form suggestions count recognizable statements. Worksheets and scored methods check properties against the reported inputs. For a custom plan, single statements such as “Total duration at most 60 minutes” and “Total duration is 45 minutes” support a local check of the stated limit. The templates require no model service. A missing result says nothing about the state of academic research.
 
 For separate reviews, select **Methods and examples** and [Review individually](https://smu-diga.github.io/deal/?setup=guided&lang=en). In that flow, each person checks their preferences. The solver tests the proposal against the reports and shows the checks. Switch to the organizer to delete a discussion.
 
@@ -68,6 +76,11 @@ python3 scripts/build_pages.py
 Open `target/Deal.html` directly or serve `target/pages/` on localhost. The browser tests need Python Playwright and Chromium. They cover shared decisions, simulated speech input, offline creation and reload, individual reviews, examples, rent division and deletion.
 
 ```sh
+cargo test --locked
+node tests/median.mjs
+node tests/accept.mjs
+python3 -B tests/guarantees_smoke.py
+python3 -B tests/guarantees_smoke.py target/Deal.html
 python3 -B tests/everyday_smoke.py
 python3 -B tests/everyday_smoke.py target/Deal.html
 python3 -B tests/pages_smoke.py

@@ -16,6 +16,8 @@ export function smallTool(root,tool,t,esc,update){
       const first=(crypto.getRandomValues(new Uint8Array(1))[0]&1)===0
       const who=first?t('点按钮的这位','The person who tapped'):t('另一位','The other person')
       report({
+        certificate:{status:'checked',headline:t('抽签前各有一半机会先做','Equal odds before a single draw'),
+          why:t('随机字节的最低位有两种等可能的值，分别对应两人。这只适用于接受一次抽签结果，重抽后挑结果会破坏保证。','The low bit of a uniform random byte gives two equally likely results. The guarantee requires accepting one draw without selective retries.')},
         plan:t(`${who}这次做，下次两人交换。`,`${who} goes first. Swap next time.`),
         say:first?t('抽到我先做，下次换你，好吗？','I drew the first turn. Can you take the next one?'):
           t('这次抽到你，下次换我，好吗？','You drew the first turn. Can I take the next one?'),
@@ -47,6 +49,8 @@ export function smallTool(root,tool,t,esc,update){
         return report(null,t('两行都勾好，就能找共同时间。','Check at least one evening in each row.'))
       const d=days.find((_,i)=>rows.every(row=>row[i].checked))
       if(!d)return report({
+        certificate:{status:'conflict',headline:t('已核对三晚无交集，午休待确认','No shared evening. Lunch is unverified.'),
+          why:t('逐晚检查，没有一列两行都勾选。不能据此排除其他时间。','No column has both boxes checked. This says nothing about other times.')},
         plan:t('这三晚没找到共同时间，试试午休时聊十分钟。','No evening matched. Try a ten-minute call at lunch.'),
         say:t('这几晚时间对不上，找个午休聊十分钟怎么样？','Our evenings don’t line up. Could we talk for ten minutes over lunch?'),
         property:t('两个时段表里没有共同勾选的晚上。','No evening was checked by both people.'),
@@ -54,6 +58,8 @@ export function smallTool(root,tool,t,esc,update){
       })
       const when=t(`${date(d)}晚上`,`the evening of ${date(d)}`)
       report({
+        certificate:{status:'checked',headline:t('已核对 · 最早共同可选的晚上','Checked · Earliest common evening'),
+          why:t('按时间顺序逐列取交集，第一列双方都勾选的就是最早匹配。没有比较偏好强度。','Intersect the rows from earliest to latest. The first common mark is the earliest feasible evening. Preference intensity is unknown.')},
         plan:t(`先约在${when}，几点见面再商量。`,`Try ${when}. Agree on an exact time together.`),
         say:t(`${when}我们都有空，几点见方便？`,`We both marked ${when}. What time works?`),
         property:t('这是两行都勾选的最早一晚。','This is the earliest evening marked in both rows.'),
@@ -85,6 +91,7 @@ export function smallTool(root,tool,t,esc,update){
     if(!cents)return report(null,t('请输入大于零的金额，整数最多九位，小数最多两位。','Enter a positive total with up to 9 digits and 2 decimal places.'))
     const n=Number(count.value)
     const base=Math.floor(cents/n),extra=cents%n
+    if(base*(n-extra)+(base+1)*extra!==cents)throw new Error('Unbalanced split')
     const low=amount(base),high=amount(base+1)
     const group=(size,share)=>size===1?t(`1 人付 ${share} 元`,`one person pays ${share} yuan`):
       t(`${size} 人各付 ${share} 元`,`${size} people pay ${share} yuan each`)
@@ -92,6 +99,10 @@ export function smallTool(root,tool,t,esc,update){
       group(extra,high)+t('，另外 ',' and ')+group(n-extra,low):
       t(`每人付 ${low} 元`,`each person pays ${low} yuan`)
     report({
+      certificate:{status:'checked',headline:extra?t('总额相符 · 一分钱是最小差距','Balanced · One cent is the minimum gap'):
+        t('总额相符 · 每人完全相等','Balanced · Identical payments'),
+        why:t(`共 ${cents} 分 = ${base} × ${n} + ${extra}。按整分付清时，余数为零才能完全平分。否则给 ${extra} 人各多分摊一分钱，差距已最小。只比较金额。`,
+          `${cents} cents = ${base} × ${n} + ${extra}. Equal whole-cent shares require zero remainder. Otherwise one extra cent each for the remainder achieves the smallest possible gap. This compares amounts only.`)},
       plan:t(`${n} 人分 ${amount(cents)} 元，${shares}。`,`For ${n} people sharing ${amount(cents)} yuan, ${shares}.`),
       say:t(`这次总共 ${amount(cents)} 元，${shares}，这样可以吗？`,`The bill is ${amount(cents)} yuan. Would it work if ${shares}?`),
       property:extra?t('合计正好等于总金额，每人最多差一分钱。','The total is exact and shares differ by at most 0.01 yuan.'):

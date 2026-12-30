@@ -147,7 +147,7 @@ function examples(){
 }
 function library(){
   guided.navigation('methods')
-  main.innerHTML=libraryMarkup({methods,t,back,link,href,source,drawing})
+  main.innerHTML=libraryMarkup({methods,t,back,link,href,source,drawing,pages})
   if(location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView()
 }
 

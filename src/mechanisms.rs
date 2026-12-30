@@ -296,10 +296,8 @@ fn comparisons(bundles: &Bundles, reports: &[Report], chores: bool) -> (usize, u
     (envious, violations)
 }
 
-fn divide(options: &[String], reports: &[Report], chores: bool) -> Value {
-    let n = reports.len();
-    let m = options.len();
-    let sequences = orders(n);
+fn best_bundles(reports: &[Report], chores: bool) -> (Bundles, usize) {
+    let sequences = orders(reports.len());
     let best = sequences
         .iter()
         .map(|order| pick(order, reports, chores))
@@ -315,6 +313,72 @@ fn divide(options: &[String], reports: &[Report], chores: bool) -> Value {
             )
         })
         .unwrap();
+    (best, sequences.len())
+}
+
+// Stateless two-person worksheet. For these small inputs we can test all
+// 2^3 assignments, including those with an empty bundle. The ordinary round
+// robin outcome breaks ties only after the fairness and efficiency checks.
+#[cfg(any(target_arch = "wasm32", test))]
+pub(crate) fn fair_chores(burdens: [[i64; 3]; 2]) -> Option<Value> {
+    if burdens.iter().flatten().any(|v| !matches!(v, 1 | 2)) {
+        return None;
+    }
+    let reports = burdens.map(|row| Report {
+        name: String::new(),
+        values: row.into(),
+        floor: 0,
+    });
+    let (mut baseline, _) = best_bundles(&reports, true);
+    for bundle in &mut baseline {
+        bundle.sort_unstable();
+    }
+    let score = |i: usize, tasks: &[usize]| tasks.iter().map(|&k| burdens[i][k]).sum::<i64>();
+    let candidates = (0usize..8)
+        .map(|mask| {
+            let mut bundles = vec![vec![], vec![]];
+            for k in 0..3 {
+                bundles[(mask >> k) & 1].push(k);
+            }
+            let costs = [score(0, &bundles[0]), score(1, &bundles[1])];
+            let (envy, violations) = comparisons(&bundles, &reports, true);
+            (bundles, costs, envy, violations)
+        })
+        .collect::<Vec<_>>();
+    let ef_possible = candidates.iter().any(|(_, _, envy, _)| *envy == 0);
+    // A Pareto improvement need not pass the EF1 test. Compare with all
+    // allocations, not only with the ones qualified to win.
+    let efficient = |costs: &[i64; 2]| {
+        !candidates
+            .iter()
+            .any(|(_, other, _, _)| other[0] <= costs[0] && other[1] <= costs[1] && other != costs)
+    };
+    let (bundles, costs, envy, violations) = candidates
+        .iter()
+        .filter(|(_, costs, _, violations)| *violations == 0 && efficient(costs))
+        .min_by_key(|(bundles, costs, envy, _)| {
+            (*envy, costs[0] + costs[1], bundles != &baseline)
+        })?;
+    let details = [0, 1].map(|i| {
+        // All burdens are positive, so giving all three chores to one
+        // person would violate EF1. Both selected bundles are nonempty.
+        let remove = *bundles[i].iter().max_by_key(|&&k| burdens[i][k]).unwrap();
+        json!({
+            "own": costs[i], "other": score(i, &bundles[1 - i]),
+            "remove": remove, "after": costs[i] - burdens[i][remove]
+        })
+    });
+    Some(json!({
+        "bundles": bundles, "comparisons": details, "partitions": candidates.len(),
+        "ef": *envy == 0, "ef1": *violations == 0, "efficient": efficient(costs),
+        "efPossible": ef_possible,
+    }))
+}
+
+fn divide(options: &[String], reports: &[Report], chores: bool) -> Value {
+    let n = reports.len();
+    let m = options.len();
+    let (best, order_count) = best_bundles(reports, chores);
     let (envy, violations) = comparisons(&best, reports, chores);
     let mut assigned: Vec<_> = best.iter().flatten().copied().collect();
     assigned.sort_unstable();
@@ -366,7 +430,7 @@ fn divide(options: &[String], reports: &[Report], chores: bool) -> Value {
         "allocations": allocations,
         "facts": {
             "comparisons": n * (n - 1), "envy": envy,
-            "ef1_violations": violations, "orders": sequences.len()
+            "ef1_violations": violations, "orders": order_count
         },
         "checks": [
             check("Complete allocation", complete, format!("Each of the {m} entries is assigned exactly once.")),
@@ -376,7 +440,7 @@ fn divide(options: &[String], reports: &[Report], chores: bool) -> Value {
         ],
         "limits": [
             "The guarantee assumes equal claims and additive scores. A combination must be worth the sum of its parts.",
-            format!("We compared {} picking orders, preferring fewer envious comparisons, then the {objective}. Remaining ties follow participant and option order.", sequences.len()),
+            format!("We compared {order_count} picking orders, preferring fewer envious comparisons, then the {objective}. Remaining ties follow participant and option order."),
             "This rule can leave envy. It does not guarantee efficiency or truthful reporting.",
         ],
         "proof": proof, "sources": [source]
@@ -547,6 +611,91 @@ mod tests {
                 json!({"comparisons":2, "envy":1, "ef1_violations":0, "orders":2})
             );
         }
+    }
+
+    #[test]
+    fn worksheet_checks_every_assignment_for_every_burden_profile() {
+        assert!(fair_chores([[1, 2, 0], [1, 1, 1]]).is_none());
+        assert!(fair_chores([[1, 2, 1], [3, 1, 1]]).is_none());
+        let rows = (0..8)
+            .map(|n| [0, 1, 2].map(|k| 1 + ((n >> k) & 1)))
+            .collect::<Vec<_>>();
+        let mut ef_count = 0;
+        let mut profitable = 0;
+        for a in &rows {
+            for b in &rows {
+                let burdens = [*a, *b];
+                let result = fair_chores(burdens).unwrap();
+                let tasks = |v: &Value| {
+                    serde_json::from_value::<[Vec<usize>; 2]>(v["bundles"].clone()).unwrap()
+                };
+                let bundles = tasks(&result);
+                let mut all = bundles.iter().flatten().copied().collect::<Vec<_>>();
+                all.sort_unstable();
+                assert_eq!(all, [0, 1, 2]);
+                let own =
+                    |i: usize, tasks: &[usize]| tasks.iter().map(|&k| burdens[i][k]).sum::<i64>();
+                let costs = [0, 1].map(|i| own(i, &bundles[i]));
+                let mut envy_free = true;
+                for i in 0..2 {
+                    let detail = &result["comparisons"][i];
+                    let remove = detail["remove"].as_u64().unwrap() as usize;
+                    assert!(bundles[i].contains(&remove));
+                    let worst = bundles[i].iter().map(|&k| burdens[i][k]).max().unwrap();
+                    assert_eq!(burdens[i][remove], worst);
+                    let other = own(i, &bundles[1 - i]);
+                    assert_eq!(detail["own"], costs[i]);
+                    assert_eq!(detail["other"], other);
+                    assert_eq!(detail["after"], costs[i] - worst);
+                    assert!(costs[i] - worst <= other);
+                    envy_free &= costs[i] <= other;
+                    for &row in &rows {
+                        if row != burdens[i] {
+                            let mut changed = burdens;
+                            changed[i] = row;
+                            let alternative = tasks(&fair_chores(changed).unwrap());
+                            profitable += usize::from(own(i, &alternative[i]) < costs[i]);
+                        }
+                    }
+                }
+                // Independently enumerate all subsets for the first person.
+                let mut ef_possible = false;
+                for subset in [
+                    &[][..],
+                    &[0],
+                    &[1],
+                    &[2],
+                    &[0, 1],
+                    &[0, 2],
+                    &[1, 2],
+                    &[0, 1, 2],
+                ] {
+                    let rest = (0..3).filter(|k| !subset.contains(k)).collect::<Vec<_>>();
+                    let alt = [own(0, subset), own(1, &rest)];
+                    assert!(alt == costs || alt[0] > costs[0] || alt[1] > costs[1]);
+                    ef_possible |= alt[0] <= own(0, &rest) && alt[1] <= own(1, subset);
+                }
+                assert_eq!(envy_free, ef_possible);
+                assert_eq!(result["partitions"], 8);
+                assert_eq!(result["efPossible"], ef_possible);
+                assert_eq!(result["ef"], envy_free);
+                assert_eq!(result["ef1"], true);
+                assert_eq!(result["efficient"], true);
+                ef_count += usize::from(envy_free);
+            }
+        }
+        assert_eq!(ef_count, 39);
+        assert_eq!(profitable, 110); // 64 profiles × 2 agents × 7 other reports.
+    }
+
+    #[test]
+    fn worksheet_is_not_strategyproof() {
+        // A participant with three unit burdens can lower the true cost
+        // from two to one by exaggerating the cost of chores 2 and 3.
+        let honest = fair_chores([[1, 1, 1], [1, 1, 1]]).unwrap();
+        let changed = fair_chores([[1, 2, 2], [1, 1, 1]]).unwrap();
+        assert_eq!(honest["bundles"], json!([[0, 2], [1]]));
+        assert_eq!(changed["bundles"], json!([[0], [1, 2]]));
     }
 
     #[test]

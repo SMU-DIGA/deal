@@ -69,10 +69,14 @@ export function methodsFor(zh) {
   return zh ? chinese : methods
 }
 
-export function libraryMarkup({methods,t,back,link,href,source,drawing}) {
+export function libraryMarkup({methods,t,back,link,href,source,drawing,pages}) {
   const reference='<a class="source" target="_blank" rel="noopener noreferrer" href="https://procaccia.info/wp-content/uploads/2020/03/spliddit.pdf">Goldman and Procaccia’s Spliddit</a>'
   return `${back()}<div class="intro"><h1>${t('方法库','Method library')}</h1>
-    <p>${t('请在评分前选好大家都同意的规则。每种方法的保证都取决于大家填报的分数。','Choose a rule your group can agree on before anyone submits a preference. All guarantees depend on the scores people report.')}</p></div>
+    <p>${t('先约好规则，再报各自的想法。每条保证都有适用条件，结果可以点开核对。','Agree on a rule before reporting preferences. Open a result to check the assumptions behind its guarantees.')}</p>
+    ${pages?`<div class="flex method-worksheets">
+      ${link('/?example=fair-chores&private=1&lang='+t('zh','en'),t('两人分家务 · 公平和效率','Divide chores · Fairness and efficiency'))}
+      ${link('/?example=duration&private=1&lang='+t('zh','en'),t('定出游时长 · 如实报告','Trip length · Truthful reporting'))}
+    </div>`:''}</div>
     <div class="library">${Object.entries(methods).map(([k,m])=>`
       <article class="panel" id="${k}">${drawing(k,72)}<div>
         <span class="tag">${m.name}</span><h2>${m.theory}</h2>
@@ -80,6 +84,6 @@ export function libraryMarkup({methods,t,back,link,href,source,drawing}) {
         <div class="flex controls"><a class="btn small" href="${href('/new?kind='+k)}">${t('使用这个方法','Use this method')}</a>
         ${link('/examples/'+k,t('试试示例','Try example'))}</div>
       </div></article>`).join('')}</div>
-    <p class="smallprint">${t(`灵感来自 ${reference}。各方法提供的保证不同，都无法保证如实评分总是对自己最有利。`,
-      `Inspired by ${reference}. These methods have different guarantees. None promises that reporting truthfully is always optimal.`)}</p>`
+    <p class="smallprint">${t(`灵感来自 ${reference}。上面五种评分方法各有保证，都不承诺如实评分总是对自己最有利。`,
+      `Inspired by ${reference}. The five scored methods have different guarantees. None promises that reporting truthfully is always optimal.`)}</p>`
 }

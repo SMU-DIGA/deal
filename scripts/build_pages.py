@@ -13,7 +13,7 @@ OUTPUT = ROOT / 'target/pages'
 TARGET = 'wasm32-unknown-unknown'
 ASSETS = ('app.js', 'app.css', 'pages.css', 'guided.js', 'guided-result.js',
           'methods.js', 'header.js', 'quick.js', 'conversation.js', 'open.js', 'answer.js', 'bounds.js', 'voice.js', 'voice.css',
-          'picker.js', 'everyday.js', 'small-tools.js',
+          'picker.js', 'everyday.js', 'small-tools.js', 'guarantees.js', 'median.js', 'accept.js',
           'icons.js', 'route.js', 'local.js', 'picnic.webp', 'mark.svg')
 
 

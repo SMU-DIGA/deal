@@ -44,6 +44,17 @@ async fn dispatch(req: Request) -> Api<Value> {
             let draft = crate::quick::suggest(parse(req.body)?)?;
             return Ok(json!({"data":draft}));
         }
+        ("POST", ["fair-chores"]) => {
+            #[derive(Deserialize)]
+            #[serde(deny_unknown_fields)]
+            struct Sheet {
+                burdens: [[i64; 3]; 2],
+            }
+            let sheet: Sheet = parse(req.body)?;
+            let result = crate::mechanisms::fair_chores(sheet.burdens)
+                .ok_or_else(|| bad("Each chore's burden must be 1 or 2."))?;
+            return Ok(json!({"data":result}));
+        }
         ("POST", ["suggest"]) => {
             let draft = crate::suggest(parse(req.body)?).await?;
             return Ok(json!({"data":draft}));

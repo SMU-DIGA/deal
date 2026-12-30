@@ -112,12 +112,12 @@ export function everyday(t){
       cases:[
         situation(t('总是同一个人在做','One person does most of it'),
           idea([
-            '上次收拾的人今晚休息，另一位负责收桌子和洗碗。','今晚咱们换个班吧，上次收拾的人歇一晚，另一位收桌子、洗碗，好吗？',
-            '把一整件事交出去，连提醒和收尾也一起分担。','一次分工只能减轻今天的负担，明天再看怎么分。'
+            '把洗碗、拖地和倒垃圾按各自觉得有多费力来分。','咱们各选一下哪些活更费力，再看看怎么分，好吗？',
+            '两人分三件家务，总能找到既满足 EF1 又帕累托有效的分法。','假设两人责任相同，都能做这三件事，负担可以相加。还没核对你们的分法。'
           ],[
-            'Whoever cleaned up last time rests tonight. The other clears the table and washes up.','Could we swap tonight so whoever cleaned up last time gets the evening off?',
-            'Owning the whole job includes remembering and finishing it.','This covers one evening. Check in tomorrow about the longer term.'
-          ]),
+            'Split dishes, mopping and trash by how much effort each takes for you.','Could we each mark the harder chores and see how to share the work?',
+            'For two people with additive costs, an EF1 and Pareto efficient allocation exists.','This assumes equal responsibility and that both can do each chore. No split has been checked yet.'
+          ],'chores'),
           idea([
             '这周挑两件天天要做的家务，每人包一件，周末互换。','这周咱们一个管饭后收拾，一个管洗晒衣服，周末换一下试试？',
             '换着做一回，能体会对方平时花了多少工夫。','两件事如果差得太多，要再分一些给轻松的一方。'
@@ -292,12 +292,12 @@ export function everyday(t){
           ])),
         situation(t('有人想多逛，有人怕太赶','We prefer different paces'),
           idea([
-            '只定一站必去的地方，其他地方到时看体力再加。','今天先挑一站最想去的，后面有力气再加，怎么样？',
-            '先保住最期待的一站，也留出休息时间。','要提前订票的地方得先决定。'
+            '各选最想逛多久，把两个时长和 90 分钟排好，取中间值。','咱们先定好用 90 分钟作参照，再各选最喜欢的时长，取中间那个，行吗？',
+            '在单峰偏好下，任何一人单独改报都不能让自己更满意。','只比较时长，事先固定参照值。同一侧越偏离理想时长就越不喜欢。'
           ],[
-            'Plan one must-see stop. Add more only if everyone has energy.','Shall we pick one highlight now and see how we feel after that?',
-            'You keep a highlight and leave room to rest.','Stops that require advance bookings need an earlier decision.'
-          ]),
+            'Take the middle of both ideal durations and a fixed 90 minutes.','Can we fix a 90-minute reference first, then pick our ideal lengths and take the middle value?',
+            'Under single-peaked preferences, neither person can benefit by misreporting alone.','Only duration matters. Fix the reference first. Farther from the ideal on either side must be worse.'
+          ],'median'),
           idea([
             '约好碰头地点和时间，中途留一小时各逛各的。','中间留一小时，想坐坐就坐坐，想多逛就多逛，行吗？',
             '不同节奏的人都能按自己的体力安排。','只在大家都方便独自行动、能保持联系时用。'

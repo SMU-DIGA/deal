@@ -25,6 +25,11 @@ jobs:
           for file in static/*.js; do
             node --input-type=module --check < "$file"
           done
+      - name: Verify allocation, duration and acceptance rules
+        run: |
+          cargo test --locked --lib
+          node tests/median.mjs
+          node tests/accept.mjs
       - run: python3 scripts/build_pages.py
       - uses: actions/upload-pages-artifact@v4
         with:
