@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deal · 偏好表</title>
+<style>/* STYLE */</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="brand"><!-- MARK -->Deal</div>
+    <select hidden id="method" aria-label="切换计算方式 / Method"></select>
+    <span id="mode"></span>
+    <button type="button" id="language" hidden></button>
+  </header>
+  <p id="waiting" role="status">正在连接 Deal… · Connecting…</p>
+  <div id="app" hidden>
+    <div class="intro">
+      <div><h1 id="title"></h1><p id="instruction"></p></div>
+      <svg class="art" viewBox="0 0 146 94" aria-hidden="true" fill="none">
+        <circle cx="98" cy="38" r="33" fill="#f8d48b"/>
+        <path d="M16 77Q54 67 80 76T138 77" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+        <g stroke="#154f40" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
+          <path d="M65 76V24m-9 53h19m-49-42 80-14" />
+          <circle cx="65" cy="28" r="4.5" fill="#fffbe9"/>
+          <path d="m32 34-17 26h34L32 34m68-12L83 49h34l-17-27" stroke-width="1.5"/>
+          <path d="M12 60h39c-5 17-32 17-39 0Z" fill="#65bc92"/>
+          <path d="M81 49h39c-5 16-32 16-39 0Z" fill="#fffbec"/>
+          <path d="M128 71c0-6 4-10 8-12m-8 12c0-3-4-6-8-6" />
+        </g>
+        <path d="M14 19q7 0 7-8 0 8 7 8-7 0-7 8 0-8-7-8" fill="#70b899"/>
+      </svg>
+    </div>
+    <div id="turns" hidden></div>
+    <div id="editor" role="form" aria-labelledby="title">
+      <fieldset id="fields">
+        <div id="settings"></div>
+        <div class="scroll" tabindex="0"><table id="sheet"></table></div>
+        <div id="scrollHint" hidden></div>
+        <div id="sizing"></div>
+      </fieldset>
+      <p id="error" role="alert" hidden></p>
+      <div class="actions">
+        <button id="example" hidden type="button"></button>
+        <span id="progress"></span>
+        <button id="calculate" type="button" class="primary"></button>
+      </div>
+    </div>
+    <section id="result" aria-live="polite" hidden>
+      <div id="outcome"></div>
+      <details id="evidence"><summary></summary><div id="checks"></div></details>
+      <div id="handoff"></div>
+      <div class="actions"><button type="button" id="listen" hidden></button><button type="button" id="edit"></button></div>
+      <p id="speech-status" role="status" hidden></p>
+    </section>
+    <footer></footer>
+  </div>
+</main>
+<script type="module">
+/* SHARED */
+/* UI */
+/* TRANSPORT */
+</script>
+</body>
+</html>

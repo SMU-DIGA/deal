@@ -53,6 +53,7 @@ function attach(field,t,zh){
     allow.hidden=privateMode()||!['consent','downloadable'].includes(state)
     cancel.textContent=state==='installing'?t('关闭提示','Dismiss'):t('取消','Cancel')
     cancel.hidden=!state
+    field.dispatchEvent(new CustomEvent('voice-state',{detail:state}))
   }
   display()
   field.addEventListener('input',()=>{

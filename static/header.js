@@ -1,10 +1,7 @@
 import {href} from './route.js'
 
-// A verified longer cycle supersedes a failed short search for this revision.
-export function verified(result){
-  if(result?.extended)return result.extended.feasible===true
-  return !!result?.checks?.length&&result.feasible!==false&&result.checks.every(c=>c.passed===true)
-}
+import {verified} from './solver-answer.js'
+export {verified}
 export const agreed=e=>!!e?.id&&(e.quick?!!e.quick.decision:e.submitted===e.people&&verified(e.result))
 
 // Matching cubic segments let the hook uncurl above a stationary dot.

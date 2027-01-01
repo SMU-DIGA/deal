@@ -1,6 +1,10 @@
 /target
 /var
 /test-results
+/plugins/deal/deal.wasm
+/plugins/deal/worksheet.html
+/plugins/deal/assets/mark.svg
+/scripts/__pycache__/
 .env
 *.sqlite*
 .DS_Store

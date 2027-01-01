@@ -31,6 +31,12 @@ jobs:
           node tests/median.mjs
           node tests/accept.mjs
       - run: python3 scripts/build_pages.py
+      - name: Test the packaged desktop plugin
+        run: |
+          node tests/spoken.mjs
+          python3 scripts/build_plugin.py
+          unzip -q target/Deal-local.zip -d target/plugin-check
+          node tests/plugin.mjs target/plugin-check/plugins/deal
       - uses: actions/upload-pages-artifact@v4
         with:
           path: target/pages

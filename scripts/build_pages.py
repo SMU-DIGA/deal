@@ -12,18 +12,23 @@ SOURCE = ROOT / 'static'
 OUTPUT = ROOT / 'target/pages'
 TARGET = 'wasm32-unknown-unknown'
 ASSETS = ('app.js', 'app.css', 'pages.css', 'guided.js', 'guided-result.js',
-          'methods.js', 'header.js', 'quick.js', 'conversation.js', 'open.js', 'answer.js', 'bounds.js', 'voice.js', 'voice.css',
+          'methods.js', 'header.js', 'quick.js', 'conversation.js', 'open.js', 'answer.js', 'solver-answer.js', 'bounds.js', 'voice.js', 'voice.css',
           'picker.js', 'everyday.js', 'small-tools.js', 'guarantees.js', 'median.js', 'accept.js',
           'icons.js', 'route.js', 'local.js', 'picnic.webp', 'mark.svg')
 
 
-def build():
+def build_wasm():
     flags = f'--remap-path-prefix={Path.home()}=/home/build -C strip=symbols'
     subprocess.run(['cargo', 'build', '--locked', '--release', '--lib', '--target', TARGET],
                    cwd=ROOT, env={**os.environ, 'RUSTFLAGS': flags}, check=True)
+    return ROOT / 'target' / TARGET / 'release/deal.wasm'
+
+
+def build():
+    wasm = build_wasm()
     files = {name: (SOURCE / name).read_bytes() for name in ASSETS}
     files['pages.css'] += b'\n' + (SOURCE / 'small-tools.css').read_bytes()
-    files['deal.wasm'] = (ROOT / 'target' / TARGET / 'release/deal.wasm').read_bytes()
+    files['deal.wasm'] = wasm.read_bytes()
     shell = (SOURCE / 'index.html').read_text(encoding='utf-8')
     shell = shell.replace('<html lang="en">', '<html lang="zh-Hans" data-pages>')
     shell = shell.replace('<head>', """<head>

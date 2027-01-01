@@ -1,0 +1,136 @@
+:root {
+  color-scheme: light;
+  --paper:#fff; --ink:#182f29; --muted:#586c64; --line:#dce5df; --wash:#f5f8f5;
+  --leaf:#126448; --green:#e7f5ec; --red:#a63722; --peach:#fff2e9; --ground:#f1f5f1;
+  font: 15px/1.55 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+  color:var(--ink); font-variant-numeric:tabular-nums;
+}
+:root[data-theme=dark] {
+  color-scheme:dark;
+  --paper:#202523; --ink:#f0f6f1; --muted:#b2c4ba; --line:#414b47; --wash:#282f2c;
+  --leaf:#90e2b8; --green:#203e32; --red:#ffab98; --peach:#482d26; --ground:#191f1c;
+}
+* {box-sizing:border-box}
+[hidden] {display:none!important}
+body, p, h1, h2, h3, fieldset {margin:0}
+body.offline {
+  min-height:100vh; padding:clamp(12px,7vh,92px) 16px;
+  background:radial-gradient(ellipse at 30% 5%,var(--green),transparent 55%),var(--ground);
+}
+main {max-width:840px; margin:auto; padding:22px; background:var(--paper)}
+.offline main {max-width:760px; border:1px solid var(--line); border-radius:24px; padding:28px 34px; box-shadow:0 16px 65px #1630270d}
+button, input, select {font:inherit; color:inherit; border-radius:9px; min-width:0; border:1px solid var(--line); background:var(--paper)}
+button, select {font-size:14px; font-weight:600; cursor:pointer; padding:8px 13px}
+button {color:var(--leaf)}
+button:hover:not(:disabled),select:hover {background:var(--green); border-color:var(--leaf)}
+button:disabled {opacity:.44; cursor:default}
+:focus-visible {outline:2px solid var(--leaf); outline-offset:1px}
+header,.brand,.intro,#settings label,#sizing,.stepper,.actions,.allocation {display:flex; align-items:center; gap:10px}
+header {gap:14px}
+.brand {gap:7px; font-size:21px; font-weight:760; letter-spacing:-.9px; color:var(--leaf)}
+.brand svg {width:27px; height:27px}
+#method {padding:5px 7px; font-size:13px; background:var(--wash)}
+#mode {margin-left:auto; font-size:12px; color:var(--muted)}
+#language {padding:4px 8px; font-size:13px; border-color:transparent}
+#waiting {padding:22px 0; color:var(--muted)}
+.intro {justify-content:space-between; margin:20px 0}
+.art {width:115px; flex:none; color:var(--leaf)}
+h1 {font-size:26px; letter-spacing:-.6px; line-height:1.24; font-weight:700}
+#instruction {font-size:14px; color:var(--muted); margin-top:7px}
+fieldset {padding:0; border:0; min-width:0}
+#settings:not(:empty) {margin-bottom:15px}
+#settings label {font-weight:600; font-size:14px; flex-wrap:wrap}
+#total {max-width:146px; text-align:left; padding:7px 13px}
+.scroll {overflow:auto; border:1px solid var(--line); border-radius:15px; scrollbar-width:thin}
+#scrollHint {margin-top:5px; font-size:12px; color:var(--muted)}
+table {border-spacing:0; width:100%; text-align:center; font-size:14px}
+th,td {padding:8px 5px; border-bottom:1px solid var(--line); background:var(--paper)}
+tbody tr:last-child > * {border-bottom:0}
+thead th {background:var(--wash); color:var(--muted); font-weight:550; font-size:13px}
+th:first-child {position:sticky; left:0; z-index:1; width:18%; min-width:85px; padding-left:12px; border-right:1px solid var(--line)}
+thead th:first-child {text-align:left}
+tbody th {background:var(--wash)}
+tbody th input {text-align:left; font-weight:650}
+th.last,.sum {min-width:78px}
+td:last-child,th:last-child {padding-right:12px}
+.sum {color:var(--muted); font-weight:600}
+.sum.ok {color:var(--leaf)}
+input {padding:8px 6px; text-align:center; font-size:15px; font-weight:500; width:100%; min-width:72px; transition:background .15s}
+thead input {font-size:14px; font-weight:650; color:var(--ink); min-width:90px}
+th input {background:transparent; border:1px dashed transparent}
+input::placeholder {color:var(--muted); opacity:.8; font-weight:400}
+input:hover:enabled {border-color:var(--leaf)}
+input:focus {outline-offset:-1px; background:var(--paper); border-color:var(--leaf)}
+input[aria-invalid=true] {border-color:var(--red); background:var(--peach)}
+.veto {position:relative; min-width:112px}
+.veto input {padding-right:33px; min-width:100px}
+.veto button {position:absolute; right:9px; top:50%; transform:translateY(-50%); padding:1px; width:30px; height:32px; font-size:19px; border:0; color:var(--muted); background:transparent}
+.veto input:disabled,.veto button[aria-pressed=true] {color:var(--red); background:var(--peach); opacity:1}
+#sizing {gap:14px; flex-wrap:wrap; margin-top:14px}
+.stepper {gap:9px; font-size:13px; font-weight:550; color:var(--muted)}
+.stepper button {width:31px; height:31px; padding:0; font-size:18px; font-weight:450}
+#error {font-size:14px; margin-top:14px; padding:11px 14px; border-radius:9px; background:var(--peach); color:var(--red)}
+.actions {margin-top:22px; flex-wrap:wrap; justify-content:flex-end}
+#example {border-color:transparent; margin-right:auto; padding:6px 3px; font-size:13px}
+#progress {color:var(--muted); font-size:13px; margin-right:4px}
+.primary,#edit {border:none; background:#126448; color:white; padding:11px 19px; border-radius:12px; font-size:15px}
+.primary:hover:not(:disabled),#edit:hover:not(:disabled) {background:#0a4b35}
+footer {margin-top:18px; padding-top:13px; border-top:1px solid var(--line); color:var(--muted); font-size:12px}
+#handoff {border-bottom:1px solid var(--line)}
+#handoff p, #speech-status {font-size:13px; color:var(--muted); margin:4px 0 10px}
+#handoff .actions {margin:8px 0 12px}
+#handoff-preview, #turn-note {
+  width:100%; min-width:0; max-width:100%; resize:vertical; font:inherit; font-size:15px;
+  padding:10px 12px; background:var(--paper); border:1px solid var(--line); border-radius:12px;
+  color:var(--ink); line-height:1.5; overscroll-behavior:contain
+}
+#handoff-preview {background:var(--wash); font-size:14px; min-height:110px}
+#handoff-send {background:var(--green)}
+#listen {margin-right:auto}
+section,#error {overflow-wrap:anywhere}
+#outcome {padding:17px 19px; background:var(--green); border-radius:15px}
+#outcome.infeasible {background:var(--peach)}
+h2 {font-size:14px; color:var(--leaf); margin-bottom:9px}
+.infeasible h2,.miss b {color:var(--red)}
+.allocation {padding:9px 0; border-bottom:1px solid color-mix(in srgb,var(--ink) 10%,transparent)}
+.allocation strong {width:25%}
+.allocation span {flex:1}
+.allocation b {max-width:35%; text-align:right; font-size:14px}
+.plan {font-size:21px}
+#outcome p {font-size:14px; margin-top:12px}
+summary {font-size:14px; font-weight:620; color:var(--leaf); padding:12px 0; cursor:pointer}
+#evidence {margin-top:9px; border-bottom:1px solid var(--line)}
+#checks {font-size:14px; padding-bottom:5px}
+#checks b {display:inline-block; min-width:24px}
+.pass b {color:var(--leaf)}
+#checks div {display:flex; padding-block:2px}
+h3 {font-size:14px; margin:12px 0 5px}
+#checks p {color:var(--muted); margin-bottom:7px}
+.proof summary {font-weight:500; font-size:13px}
+@media (max-width:530px) {
+  .offline {padding:0!important}
+  main,.offline main {padding:16px; border:0; border-radius:0}
+  .art {width:76px}
+  h1 {font-size:23px}
+  header {gap:6px}
+  .intro {margin:14px 0 18px}
+  #mode {font-size:11px}
+  th:first-child {min-width:58px; padding-left:6px}
+  th:first-child input {min-width:44px}
+  th,td {padding:7px 4px}
+  input {font-size:16px; padding-inline:3px}
+  td:last-child,th:last-child {padding-right:7px}
+  .actions {gap:7px}
+  .primary,#edit {padding:10px 14px}
+  th.last,.sum {min-width:56px; font-size:13px}
+  thead input {min-width:60px}
+  input {min-width:60px}
+  .veto {min-width:94px}
+  .veto input {min-width:83px}
+  td:has([data-floor]) input {min-width:42px}
+}
+@media (max-width:350px) {
+  .art {display:none}
+  #mode {font-size:0}
+  main,.offline main {padding:12px}
+}

@@ -1,0 +1,32 @@
+.switchbar {display:inline-flex; padding:4px; background:var(--wash); border:1px solid var(--line); border-radius:13px; margin-bottom:16px}
+.switchbar button {padding:6px 17px; background:transparent; border-color:transparent; color:var(--muted)}
+.switchbar button[aria-pressed=true] {background:var(--paper); color:var(--leaf); box-shadow:0 1px 4px #142b211f}
+.speakers,.interpretation,.voice-feedback {display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.speakers {margin:2px 0 12px}
+.speakers button[data-seat] {min-width:43px; border-radius:22px; padding:8px 16px; overflow-wrap:anywhere}
+.speakers button[aria-pressed=true] {background:var(--green); border-color:var(--leaf)}
+.speakers .stepper {margin-left:auto}
+.composer {padding:20px; background:var(--wash); border:1px solid var(--line); border-radius:17px; overflow-wrap:anywhere}
+.composer h2 {font-size:19px; color:var(--ink); margin:0 0 4px}
+.composer p {font-size:14px; color:var(--muted)}
+.composer .order {display:block; font-size:15px; margin-top:7px}
+.voice-field {margin:15px 0 0; display:grid; grid-template-columns:1fr auto; align-items:stretch; gap:10px}
+.voice-toggle {display:inline-flex; align-items:center; justify-content:center; gap:7px; padding:12px 18px; border-radius:12px; background:var(--green); border-color:#c5dece; min-height:48px}
+.voice-toggle[aria-pressed=true] {color:var(--red);background:var(--peach);border-color:#edc9bb}
+.voice-feedback {grid-column:1/-1; color:var(--muted); font-size:13px}
+.voice-message {flex:1 1 100%}
+.voice-feedback button {font-size:13px}
+.turn-error:not(:empty) {color:var(--red); margin-top:10px}
+.interpretation:not(:empty) {margin-top:14px}
+.interpretation span {font-size:14px; color:var(--leaf); font-weight:600; background:var(--green); border-radius:7px; padding:5px 9px}
+.composer .actions {margin-top:14px}
+#turn-note {font-size:16px; min-height:76px}
+@media(max-width:540px) {
+  .composer {padding:15px}
+  .voice-field {grid-template-columns:1fr}
+  .voice-toggle {width:100%}
+  .speakers {gap:6px}
+  .speakers button[data-seat] {padding:7px 12px}
+  .switchbar {width:100%}
+  .switchbar button {flex:1; padding-inline:4px}
+}

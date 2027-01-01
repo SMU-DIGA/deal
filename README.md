@@ -1,6 +1,6 @@
 # Deal
 
-[打开 Deal 中文版](https://smu-diga.github.io/deal/?lang=zh) · [Open in English](https://smu-diga.github.io/deal/?lang=en)
+[打开 Deal 中文版](https://smu-diga.github.io/deal/?lang=zh) · [Open in English](https://smu-diga.github.io/deal/?lang=en) · [ChatGPT 桌面插件](#chatgpt-desktop-plugin)
 
 打开网页，选一件事，再选最像你们的情况，就能看到一条可以试试的建议。比如点「分家务」和「总是同一个人在做」，两人在同一屏点出各自觉得更费力的活，就能核对怎么分。无需安装、注册、打字或轮流打分。
 
@@ -97,6 +97,27 @@ python3 -B tests/open_smoke.py target/Deal.html
 python3 -B tests/private_voice_smoke.py
 python3 -B tests/private_voice_smoke.py target/Deal.html
 ```
+
+## ChatGPT desktop plugin
+
+**本机试用**　用浏览器打开 `target/Deal-worksheet.html`，无需登录或安装插件。点「语音输入」轮流报数，或每人点「填入示例」并确认。试着切到「自由商量」约个时间。计算在本机完成，在线语音需要每次单独同意。可朗读结果，也可自行复制摘要交给 GPT。
+
+在支持本地插件和 MCP Apps 的桌面会话里，选择 **Deal** 后试试「三个人合租，月租 3600，打开偏好表」。填好每个人的估值，点「计算方案」，再展开「查看核验依据与限制」。五种方法都能修改后重算。纯文字客户端可直接在聊天中给出评分。
+
+插件在本机计算，无需 API 密钥。聊天内容和工具参数仍由宿主处理。安装、隐私和移除步骤见[桌面插件指南](docs/chatgpt.md)。
+
+Build from source with stable Rust, Python 3 and Node.js (tested with Node 22). The plugin uses the same WebAssembly engine as the website. The following commands build and test it without changing your personal plugin settings.
+
+```sh
+rustup target add wasm32-unknown-unknown
+python3 scripts/build_plugin.py
+node tests/spoken.mjs
+node tests/plugin.mjs
+```
+
+Open `target/Deal-worksheet.html` directly to try all five worksheets offline. The build also prepares `plugins/deal/` for the repo marketplace and writes `target/Deal-local.zip`. To install, follow the [desktop plugin guide](docs/chatgpt.md) from the repo root or the extracted archive. Web connections require a separate setup.
+
+With Python Playwright and Chromium installed, run `python3 -B tests/voice_trial.py` to test the standalone page with simulated speech and `python3 -B tests/plugin_ui.py` to test the MCP resource, solver and message preview through a simulated host bridge in a sandboxed frame.
 
 ## Optional server edition
 

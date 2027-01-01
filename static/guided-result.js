@@ -1,4 +1,5 @@
-import {answerView,solverAnswer,fraction} from './answer.js'
+import {answerView} from './answer.js'
+import {solverAnswer,fraction} from './solver-answer.js'
 
 export function guidedResult(e,{esc,details,result,responses}) {
   const t=(zh,en)=>e.guided.zh?zh:en

@@ -1,0 +1,27 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "deal",
+  "version": "0.3.0",
+  "description": "Talk through group preferences, split rent, divide goods or chores, and check choices or rotations against everyone's stated limits.",
+  "homepage": "https://smu-diga.github.io/deal/",
+  "repository": "https://github.com/SMU-DIGA/deal",
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Deal",
+        "shortDescription": "轮流说说偏好，分房租、分家务，核对大家的底线",
+        "longDescription": "Take turns describing preferences by voice or text. Check what Deal heard, then use the local solver to compare allocations, test vetoes or explore rotations for two to six people. Ask for a short explanation and revise a preference to try again.",
+        "category": "Productivity",
+        "capabilities": ["Read"],
+        "websiteURL": "https://smu-diga.github.io/deal/",
+        "brandColor": "#126448",
+        "logo": "./assets/mark.svg",
+        "defaultPrompt": [
+          "我们三人合租，月租 3600。请一次问一个人，确认估价后再分房和算租金。",
+          "打开分家务的偏好表，两个人分洗碗、拖地和倒垃圾。",
+          "Talk us through a weekly rotation. Ask each team what it can accept, then explain whether the plan works."
+        ]
+      }
+    }
+  }
+}
